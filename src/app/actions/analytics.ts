@@ -8,7 +8,9 @@ import {
   userSyllabusProgress,
   subUnits,
 } from "@/db/schema";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, inArray } from "drizzle-orm";
+import { filterAccessibleSubUnitIds } from "@/lib/access";
+import { auth } from "@/auth";
 
 export interface UnitAccuracyStat {
   unitId: string;
@@ -75,6 +77,7 @@ export async function getUserAnalytics(userId: string): Promise<UserAnalyticsDat
 
     if (sessionIds.size > 0) {
       const allResponses = await db.query.examResponses.findMany({
+        where: inArray(examResponses.sessionId, Array.from(sessionIds)),
         with: {
           question: {
             with: {
@@ -89,7 +92,6 @@ export async function getUserAnalytics(userId: string): Promise<UserAnalyticsDat
       });
 
       for (const r of allResponses) {
-        if (!sessionIds.has(r.sessionId)) continue;
         if (r.selectedOptionKey === null) continue;
 
         totalQuestionsAttempted += 1;
@@ -124,13 +126,22 @@ export async function getUserAnalytics(userId: string): Promise<UserAnalyticsDat
       })
     );
 
-    // 3. Syllabus revision mastery for this user
+    // 3. Syllabus revision mastery for this user (scoped to granted sub-units for non-admins)
+    const session = await auth();
+    const role = (session?.user as { role?: string } | undefined)?.role;
     const allSubUnits = await db.select({ id: subUnits.id }).from(subUnits);
+    const allSubUnitIds = allSubUnits.map((s) => s.id);
+    const visibleSubUnitIds =
+      role === "admin" ? allSubUnitIds : await filterAccessibleSubUnitIds(userId, allSubUnitIds);
+    const visibleSet = new Set(visibleSubUnitIds);
+
     const userProgress = await db.query.userSyllabusProgress.findMany({
       where: eq(userSyllabusProgress.userId, userId),
     });
-    const revisedSubUnits = userProgress.filter((p) => p.isCompleted).length;
-    const totalSubUnits = allSubUnits.length;
+    const revisedSubUnits = userProgress.filter(
+      (p) => p.isCompleted && visibleSet.has(p.subUnitId)
+    ).length;
+    const totalSubUnits = visibleSubUnitIds.length;
     const revisionMasteryPercent =
       totalSubUnits > 0 ? Math.round((revisedSubUnits / totalSubUnits) * 100) : 0;
 

@@ -2,9 +2,12 @@
 
 import { db } from "@/db";
 import { errorNotebook } from "@/db/schema";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, and } from "drizzle-orm";
 import { localStore } from "@/lib/storage";
 import { auth } from "@/auth";
+
+const isUuid = (id?: string | null) =>
+  !!id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
 
 export interface ErrorItem {
   id: string;
@@ -32,13 +35,20 @@ export async function getErrorNotebookItems(userId?: string): Promise<{
 }> {
   try {
     const session = !userId ? await auth() : null;
-    let effectiveUserId = userId || session?.user?.id;
-    if (!effectiveUserId) {
-      const defaultUser = await db.query.users.findFirst();
-      effectiveUserId = defaultUser?.id;
-    }
+    const effectiveUserId = userId || session?.user?.id;
 
     if (!effectiveUserId) {
+      return {
+        success: true,
+        items: [],
+        resolutionRate: 0,
+        totalErrors: 0,
+        masteredCount: 0,
+        dueCount: 0,
+      };
+    }
+
+    if (!isUuid(effectiveUserId)) {
       const fallback = localStore.getErrorNotebook();
       return { success: true, ...fallback };
     }
@@ -61,8 +71,14 @@ export async function getErrorNotebookItems(userId?: string): Promise<{
     });
 
     if (records.length === 0) {
-      const fallback = localStore.getErrorNotebook();
-      return { success: true, ...fallback };
+      return {
+        success: true,
+        items: [],
+        resolutionRate: 0,
+        totalErrors: 0,
+        masteredCount: 0,
+        dueCount: 0,
+      };
     }
 
     const now = new Date();
@@ -117,14 +133,24 @@ export async function getErrorNotebookItems(userId?: string): Promise<{
 
 export async function attemptErrorNotebookItem(errorId: string, isCorrect: boolean) {
   try {
-    const record = await db.query.errorNotebook.findFirst({
-      where: eq(errorNotebook.id, errorId),
-    });
+    const session = await auth();
+    const userId = session?.user?.id;
+    if (!userId) {
+      return { success: false, error: "Unauthorized" };
+    }
 
-    if (!record) {
+    if (!isUuid(errorId) || !isUuid(userId)) {
       const localRes = localStore.attemptErrorItem(errorId, isCorrect);
       if (localRes) return { success: true, ...localRes };
       return { success: false, error: "Not found" };
+    }
+
+    const record = await db.query.errorNotebook.findFirst({
+      where: and(eq(errorNotebook.id, errorId), eq(errorNotebook.userId, userId)),
+    });
+
+    if (!record) {
+      return { success: false, error: "Error item not found" };
     }
 
     let newConsecutive = isCorrect ? record.consecutiveCorrect + 1 : 0;
