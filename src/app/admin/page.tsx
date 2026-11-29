@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { getExams, getExamSyllabus, ExamWithHierarchy } from "@/app/actions/syllabus";
+import { getUsersWithAccess, AdminUserRecord } from "@/app/actions/admin";
 import { AdminClient } from "@/components/admin/AdminClient";
 
 const fallbackExamsList: ExamWithHierarchy[] = [
@@ -58,14 +59,20 @@ const fallbackExamsList: ExamWithHierarchy[] = [
 
 export default async function AdminPage() {
   const session = await auth();
-  if (!session?.user) {
+  if (!session?.user?.id) {
     redirect("/login");
   }
 
+  const role = (session.user as { role?: string }).role;
+  if (role !== "admin") {
+    redirect("/");
+  }
+
   let examsList: ExamWithHierarchy[] = [];
+  let usersList: AdminUserRecord[] = [];
 
   try {
-    const listRes = await getExams();
+    const [listRes, usersRes] = await Promise.all([getExams(), getUsersWithAccess()]);
     if (listRes.success) {
       const fullExams: ExamWithHierarchy[] = [];
       for (const ex of listRes.exams) {
@@ -76,10 +83,13 @@ export default async function AdminPage() {
       }
       examsList = fullExams;
     }
+    if (usersRes.success) {
+      usersList = usersRes.users;
+    }
   } catch (err) {
     console.warn("Using fallback admin data:", err);
     examsList = fallbackExamsList;
   }
 
-  return <AdminClient exams={examsList} />;
+  return <AdminClient exams={examsList} initialUsers={usersList} />;
 }

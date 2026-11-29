@@ -71,6 +71,16 @@ export const userSyllabusProgress = pgTable("user_syllabus_progress", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
+// --- Granular User Syllabus Access Control ---
+export const userSyllabusAccess = pgTable("user_syllabus_access", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  examId: uuid("exam_id").references(() => exams.id, { onDelete: "cascade" }).notNull(),
+  unitId: uuid("unit_id").references(() => units.id, { onDelete: "cascade" }),
+  subUnitId: uuid("sub_unit_id").references(() => subUnits.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 // --- Exam Sessions & Marking (+1 / -0.33) ---
 export const examSessions = pgTable("exam_sessions", {
   id: uuid("id").defaultRandom().primaryKey(),
@@ -186,6 +196,25 @@ export const userSyllabusProgressRelations = relations(userSyllabusProgress, ({ 
   }),
   subUnit: one(subUnits, {
     fields: [userSyllabusProgress.subUnitId],
+    references: [subUnits.id],
+  }),
+}));
+
+export const userSyllabusAccessRelations = relations(userSyllabusAccess, ({ one }) => ({
+  user: one(users, {
+    fields: [userSyllabusAccess.userId],
+    references: [users.id],
+  }),
+  exam: one(exams, {
+    fields: [userSyllabusAccess.examId],
+    references: [exams.id],
+  }),
+  unit: one(units, {
+    fields: [userSyllabusAccess.unitId],
+    references: [units.id],
+  }),
+  subUnit: one(subUnits, {
+    fields: [userSyllabusAccess.subUnitId],
     references: [subUnits.id],
   }),
 }));

@@ -24,11 +24,13 @@ import { Filter, CheckSquare, RefreshCw, Plus, X, Pencil, Trash2, BookOpen } fro
 interface SyllabusHubClientProps {
   initialExams: { id: string; title: string; slug: string; description?: string | null }[];
   initialExamHierarchy: ExamWithHierarchy;
+  isAdmin?: boolean;
 }
 
 export const SyllabusHubClient: React.FC<SyllabusHubClientProps> = ({
   initialExams,
   initialExamHierarchy,
+  isAdmin = false,
 }) => {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -407,13 +409,13 @@ export const SyllabusHubClient: React.FC<SyllabusHubClientProps> = ({
 
   return (
     <div className="min-h-screen bg-slate-50/50 pb-28">
-      {/* Exam Header with Edit & Add Exam Buttons */}
+      {/* Exam Header with Edit & Add Exam Buttons (Admin only) */}
       <ExamHeader
         exams={examsList}
         activeExam={currentExam}
         onSelectExam={handleSelectExam}
-        onEditExam={openEditExamModal}
-        onAddExam={openAddExamModal}
+        onEditExam={isAdmin ? openEditExamModal : undefined}
+        onAddExam={isAdmin ? openAddExamModal : undefined}
       />
 
       <div className="max-w-6xl mx-auto px-4 py-6 sm:px-6">
@@ -515,23 +517,25 @@ export const SyllabusHubClient: React.FC<SyllabusHubClientProps> = ({
               onSelectUnitAll={selectSubUnits}
               onDeselectUnitAll={deselectSubUnits}
               onToggleDone={handleToggleDone}
-              onEditUnit={openEditUnitModal}
-              onDeleteUnit={handleDeleteUnit}
-              onAddSubUnit={openAddSubUnitModal}
-              onEditSubUnit={openEditSubUnitModal}
-              onDeleteSubUnit={handleDeleteSubUnit}
+              onEditUnit={isAdmin ? openEditUnitModal : undefined}
+              onDeleteUnit={isAdmin ? handleDeleteUnit : undefined}
+              onAddSubUnit={isAdmin ? openAddSubUnitModal : undefined}
+              onEditSubUnit={isAdmin ? openEditSubUnitModal : undefined}
+              onDeleteSubUnit={isAdmin ? handleDeleteSubUnit : undefined}
             />
           ))}
 
-          {/* 3. Add Unit Button at the end of All the Units of the selected exam */}
-          <button
-            type="button"
-            onClick={openAddUnitModal}
-            className="w-full py-4 px-4 bg-white hover:bg-sky-50/60 border-2 border-dashed border-slate-300 hover:border-sky-400 rounded-2xl flex items-center justify-center gap-2 text-sm font-bold text-slate-700 hover:text-sky-800 transition-all cursor-pointer shadow-2xs"
-          >
-            <Plus className="w-4 h-4 text-sky-600" />
-            <span>Add Unit to {currentExam.title}</span>
-          </button>
+          {/* 3. Add Unit Button at the end of All the Units of the selected exam (Admin only) */}
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={openAddUnitModal}
+              className="w-full py-4 px-4 bg-white hover:bg-sky-50/60 border-2 border-dashed border-slate-300 hover:border-sky-400 rounded-2xl flex items-center justify-center gap-2 text-sm font-bold text-slate-700 hover:text-sky-800 transition-all cursor-pointer shadow-2xs"
+            >
+              <Plus className="w-4 h-4 text-sky-600" />
+              <span>Add Unit to {currentExam.title}</span>
+            </button>
+          )}
         </div>
       </div>
 

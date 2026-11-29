@@ -81,6 +81,7 @@ export default async function HomePage() {
     return <LandingPage />;
   }
 
+  const isAdmin = (session.user as { role?: string }).role === "admin";
   let examList = fallbackExams;
   let activeHierarchy = fallbackHierarchy;
 
@@ -102,9 +103,11 @@ export default async function HomePage() {
       } else {
         activeHierarchy = {
           id: "",
-          title: "No Exam Created Yet",
+          title: isAdmin ? "No Exam Created Yet" : "No Exams Assigned Yet",
           slug: "",
-          description: "Click the + button above to create your first examination syllabus.",
+          description: isAdmin
+            ? "Click the + button above to create your first examination syllabus."
+            : "Your account does not have syllabus access yet. Please contact an administrator.",
           units: [],
           totalQuestions: 0,
           totalSubUnits: 0,
@@ -121,6 +124,7 @@ export default async function HomePage() {
     <SyllabusHubClient
       initialExams={examList}
       initialExamHierarchy={activeHierarchy}
+      isAdmin={isAdmin}
     />
   );
 }

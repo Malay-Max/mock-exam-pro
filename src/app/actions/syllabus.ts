@@ -5,6 +5,7 @@ import { exams, units, subUnits, questions, userSyllabusProgress } from "@/db/sc
 import { eq } from "drizzle-orm";
 import { localStore } from "@/lib/storage";
 import { auth } from "@/auth";
+import { getUserAccessRules } from "@/lib/access";
 
 export interface SubUnitWithStats {
   id: string;
@@ -44,10 +45,21 @@ const isUuid = (id?: string | null) =>
 
 export async function getExams() {
   try {
+    const session = await auth();
+    const role = (session?.user as { role?: string } | undefined)?.role;
+    const userId = session?.user?.id;
+
     const list = await db.query.exams.findMany({
       where: eq(exams.isPublished, true),
       orderBy: (exams, { desc }) => [desc(exams.createdAt)],
     });
+
+    if (role !== "admin" && isUuid(userId)) {
+      const rules = await getUserAccessRules(userId!);
+      const allowedExamIds = new Set(rules.map((r) => r.examId));
+      return { success: true, exams: list.filter((e) => allowedExamIds.has(e.id)) };
+    }
+
     return { success: true, exams: list };
   } catch (error) {
     console.warn("DB offline, loading exams from local store");
@@ -68,7 +80,8 @@ export async function getExamSyllabus(
       return { success: false, error: "Exam not found" };
     }
 
-    const session = !userId ? await auth() : null;
+    const session = await auth();
+    const role = (session?.user as { role?: string } | undefined)?.role;
     const effectiveUserId = userId || session?.user?.id;
     const validUserId = isUuid(effectiveUserId) ? effectiveUserId : undefined;
 
@@ -106,11 +119,39 @@ export async function getExamSyllabus(
       return { success: false, error: "Exam not found" };
     }
 
+    let visibleUnits = examRecord.units;
+    if (role !== "admin" && validUserId) {
+      const rules = await getUserAccessRules(validUserId);
+      const examRules = rules.filter((r) => r.examId === examId);
+      if (examRules.length === 0) {
+        return { success: false, error: "Access not granted for this exam" };
+      }
+
+      const hasWholeExam = examRules.some((r) => !r.unitId && !r.subUnitId);
+      if (!hasWholeExam) {
+        const grantedUnitIds = new Set(
+          examRules.filter((r) => r.unitId && !r.subUnitId).map((r) => r.unitId!)
+        );
+        const grantedSubUnitIds = new Set(
+          examRules.filter((r) => r.subUnitId).map((r) => r.subUnitId!)
+        );
+
+        visibleUnits = examRecord.units
+          .map((unit) => {
+            if (grantedUnitIds.has(unit.id)) return unit;
+            const allowedSubs = unit.subUnits.filter((s) => grantedSubUnitIds.has(s.id));
+            if (allowedSubs.length === 0) return null;
+            return { ...unit, subUnits: allowedSubs };
+          })
+          .filter((u): u is NonNullable<typeof u> => u !== null);
+      }
+    }
+
     let examTotalQuestions = 0;
     let examTotalSubUnits = 0;
     let examCompletedSubUnits = 0;
 
-    const formattedUnits: UnitWithSubUnits[] = examRecord.units.map((unit) => {
+    const formattedUnits: UnitWithSubUnits[] = visibleUnits.map((unit) => {
       let unitTotalQuestions = 0;
       let unitCompletedCount = 0;
 

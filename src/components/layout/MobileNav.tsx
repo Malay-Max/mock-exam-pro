@@ -4,31 +4,35 @@ import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
+import { useAppStore } from "@/store/useAppStore";
 import { BookOpen, BookmarkCheck, BarChart3, Settings, LogIn, LogOut } from "lucide-react";
 
 export const MobileNav: React.FC = () => {
   const pathname = usePathname();
   const { data: session } = useSession();
+  const activeSession = useAppStore((s) => s.activeSession);
 
-  // If in an active exam/quiz session or unauthenticated, hide bottom app nav
-  if (
-    pathname.startsWith("/exam") ||
-    pathname.startsWith("/quiz") ||
-    !session?.user
-  ) {
+  const inLiveTest =
+    (pathname.startsWith("/exam") || pathname.startsWith("/quiz")) &&
+    Boolean(activeSession && !activeSession.isSubmitted);
+
+  // Hide bottom nav only while actively taking an unsubmitted exam/quiz or when unauthenticated
+  if (inLiveTest || !session?.user) {
     return null;
   }
+
+  const isAdmin = (session.user as { role?: string }).role === "admin";
 
   const items = [
     { href: "/", label: "Syllabus", icon: BookOpen },
     { href: "/notebook", label: "Errors", icon: BookmarkCheck },
     { href: "/analytics", label: "Analytics", icon: BarChart3 },
-    { href: "/admin", label: "Admin", icon: Settings },
+    ...(isAdmin ? [{ href: "/admin", label: "Admin", icon: Settings }] : []),
   ];
 
   return (
     <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200">
-      <div className="grid grid-cols-5 h-14">
+      <div className={`grid ${isAdmin ? "grid-cols-5" : "grid-cols-4"} h-14`}>
         {items.map((item) => {
           const Icon = item.icon;
           const isActive = pathname === item.href;

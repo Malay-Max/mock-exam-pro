@@ -8,6 +8,9 @@ import {
   getSubUnitQuestions,
   updateQuestion,
   deleteQuestion,
+  updateUserRole,
+  saveUserSyllabusAccess,
+  AdminUserRecord,
 } from "@/app/actions/admin";
 import { ExamWithHierarchy } from "@/app/actions/syllabus";
 import { SelectDropdown } from "@/components/ui/SelectDropdown";
@@ -21,10 +24,14 @@ import {
   ListChecks,
   X,
   RefreshCw,
+  Users,
+  Shield,
+  Check,
 } from "lucide-react";
 
 interface AdminClientProps {
   exams: ExamWithHierarchy[];
+  initialUsers?: AdminUserRecord[];
 }
 
 interface StoredSubUnitQuestion {
@@ -65,10 +72,21 @@ C) The arrival of the First Fleet in 1788
 D) The federation era around 1901
 Ans: B`;
 
-export const AdminClient: React.FC<AdminClientProps> = ({ exams: initialExams }) => {
+export const AdminClient: React.FC<AdminClientProps> = ({
+  exams: initialExams,
+  initialUsers = [],
+}) => {
   const [mounted, setMounted] = useState(false);
   const [examsList, setExamsList] = useState<ExamWithHierarchy[]>(initialExams);
-  const [activeTab, setActiveTab] = useState<"ingest" | "review">("ingest");
+  const [activeTab, setActiveTab] = useState<"ingest" | "review" | "users">("ingest");
+
+  // User Access Management States
+  const [usersList, setUsersList] = useState<AdminUserRecord[]>(initialUsers);
+  const [userSearch, setUserSearch] = useState("");
+  const [selectedUserId, setSelectedUserId] = useState<string>(initialUsers[0]?.id || "");
+  const [draftRules, setDraftRules] = useState<
+    { examId: string; unitId: string | null; subUnitId: string | null }[]
+  >(initialUsers[0]?.accessRules || []);
 
   const [selectedExamId, setSelectedExamId] = useState<string>(initialExams[0]?.id || "");
   const [selectedUnitId, setSelectedUnitId] = useState<string>("");
@@ -259,6 +277,153 @@ export const AdminClient: React.FC<AdminClientProps> = ({ exams: initialExams })
     );
   });
 
+  // User Access Management Helpers
+  const selectedUser = usersList.find((u) => u.id === selectedUserId) || usersList[0];
+
+  const handleSelectUser = (user: AdminUserRecord) => {
+    setSelectedUserId(user.id);
+    setDraftRules(user.accessRules || []);
+  };
+
+  const hasWholeExam = (examId: string) =>
+    draftRules.some((r) => r.examId === examId && !r.unitId && !r.subUnitId);
+
+  const hasWholeUnit = (examId: string, unitId: string) =>
+    hasWholeExam(examId) ||
+    draftRules.some((r) => r.examId === examId && r.unitId === unitId && !r.subUnitId);
+
+  const hasTopicAccess = (examId: string, unitId: string, subUnitId: string) =>
+    hasWholeUnit(examId, unitId) ||
+    draftRules.some((r) => r.examId === examId && r.unitId === unitId && r.subUnitId === subUnitId);
+
+  const toggleWholeExam = (examId: string) => {
+    if (hasWholeExam(examId)) {
+      setDraftRules((prev) => prev.filter((r) => r.examId !== examId));
+    } else {
+      setDraftRules((prev) => [
+        ...prev.filter((r) => r.examId !== examId),
+        { examId, unitId: null, subUnitId: null },
+      ]);
+    }
+  };
+
+  const toggleWholeUnit = (exam: ExamWithHierarchy, unitId: string) => {
+    if (hasWholeExam(exam.id)) {
+      // Break whole exam into all OTHER units, excluding this unit
+      const otherUnits = exam.units
+        .filter((u) => u.id !== unitId)
+        .map((u) => ({ examId: exam.id, unitId: u.id, subUnitId: null }));
+      setDraftRules((prev) => [...prev.filter((r) => r.examId !== exam.id), ...otherUnits]);
+      return;
+    }
+
+    if (hasWholeUnit(exam.id, unitId)) {
+      setDraftRules((prev) => prev.filter((r) => !(r.examId === exam.id && r.unitId === unitId)));
+    } else {
+      setDraftRules((prev) => [
+        ...prev.filter((r) => !(r.examId === exam.id && r.unitId === unitId)),
+        { examId: exam.id, unitId, subUnitId: null },
+      ]);
+    }
+  };
+
+  const toggleTopicAccess = (exam: ExamWithHierarchy, unitId: string, subUnitId: string) => {
+    const targetUnit = exam.units.find((u) => u.id === unitId);
+    if (!targetUnit) return;
+
+    if (hasWholeExam(exam.id)) {
+      // Expand whole exam into other units + all topics of this unit except clicked one
+      const otherUnits = exam.units
+        .filter((u) => u.id !== unitId)
+        .map((u) => ({ examId: exam.id, unitId: u.id, subUnitId: null }));
+      const otherTopics = targetUnit.subUnits
+        .filter((s) => s.id !== subUnitId)
+        .map((s) => ({ examId: exam.id, unitId, subUnitId: s.id }));
+      setDraftRules((prev) => [
+        ...prev.filter((r) => r.examId !== exam.id),
+        ...otherUnits,
+        ...otherTopics,
+      ]);
+      return;
+    }
+
+    if (hasWholeUnit(exam.id, unitId)) {
+      // Expand whole unit into all topics except clicked one
+      const otherTopics = targetUnit.subUnits
+        .filter((s) => s.id !== subUnitId)
+        .map((s) => ({ examId: exam.id, unitId, subUnitId: s.id }));
+      setDraftRules((prev) => [
+        ...prev.filter((r) => !(r.examId === exam.id && r.unitId === unitId)),
+        ...otherTopics,
+      ]);
+      return;
+    }
+
+    const exists = draftRules.some(
+      (r) => r.examId === exam.id && r.unitId === unitId && r.subUnitId === subUnitId
+    );
+    if (exists) {
+      setDraftRules((prev) =>
+        prev.filter(
+          (r) => !(r.examId === exam.id && r.unitId === unitId && r.subUnitId === subUnitId)
+        )
+      );
+    } else {
+      setDraftRules((prev) => [...prev, { examId: exam.id, unitId, subUnitId }]);
+    }
+  };
+
+  const handleSaveUserAccess = () => {
+    if (!selectedUser) return;
+    startTransition(async () => {
+      const res = await saveUserSyllabusAccess(selectedUser.id, draftRules);
+      if (res.success) {
+        setUsersList((prev) =>
+          prev.map((u) => (u.id === selectedUser.id ? { ...u, accessRules: draftRules } : u))
+        );
+        showBanner(`Access permissions updated for ${selectedUser.fullName}.`);
+      } else {
+        alert(res.error || "Failed to save access permissions.");
+      }
+    });
+  };
+
+  const handleToggleUserRole = (user: AdminUserRecord) => {
+    const newRole: "admin" | "student" = user.role === "admin" ? "student" : "admin";
+    if (!confirm(`Change ${user.fullName}'s role to ${newRole.toUpperCase()}?`)) return;
+
+    startTransition(async () => {
+      const res = await updateUserRole(user.id, newRole);
+      if (res.success) {
+        setUsersList((prev) =>
+          prev.map((u) => (u.id === user.id ? { ...u, role: newRole } : u))
+        );
+        showBanner(`${user.fullName} is now ${newRole}.`);
+      } else {
+        alert(res.error || "Failed to update role.");
+      }
+    });
+  };
+
+  const filteredUsers = usersList.filter((u) => {
+    const q = userSearch.trim().toLowerCase();
+    if (!q) return true;
+    return u.fullName.toLowerCase().includes(q) || u.email.toLowerCase().includes(q);
+  });
+
+  const getAccessSummary = (u: AdminUserRecord) => {
+    if (u.role === "admin") return "Full Admin Access";
+    if (!u.accessRules || u.accessRules.length === 0) return "No Access";
+    const wholeExams = u.accessRules.filter((r) => !r.unitId && !r.subUnitId).length;
+    const wholeUnits = u.accessRules.filter((r) => r.unitId && !r.subUnitId).length;
+    const topics = u.accessRules.filter((r) => r.subUnitId).length;
+    const parts: string[] = [];
+    if (wholeExams) parts.push(`${wholeExams} Exam${wholeExams > 1 ? "s" : ""}`);
+    if (wholeUnits) parts.push(`${wholeUnits} Unit${wholeUnits > 1 ? "s" : ""}`);
+    if (topics) parts.push(`${topics} Topic${topics > 1 ? "s" : ""}`);
+    return parts.join(", ") || "Custom";
+  };
+
   // Styled dropdown options
   const examSelectOptions = examsList.map((ex) => ({
     value: ex.id,
@@ -296,7 +461,7 @@ export const AdminClient: React.FC<AdminClientProps> = ({ exams: initialExams })
         </div>
 
         {/* Mode Switcher */}
-        <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl self-start sm:self-auto">
+        <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1 rounded-xl self-start sm:self-auto">
           <button
             type="button"
             onClick={() => setActiveTab("ingest")}
@@ -321,6 +486,18 @@ export const AdminClient: React.FC<AdminClientProps> = ({ exams: initialExams })
             <ListChecks className="w-3.5 h-3.5" />
             <span>Review Questions ({existingQuestions.length})</span>
           </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("users")}
+            className={`text-xs font-bold px-3 py-1.5 rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 ${
+              activeTab === "users"
+                ? "bg-white text-slate-900 shadow-2xs"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            <Users className="w-3.5 h-3.5" />
+            <span>User Access ({usersList.length})</span>
+          </button>
         </div>
       </div>
 
@@ -331,8 +508,9 @@ export const AdminClient: React.FC<AdminClientProps> = ({ exams: initialExams })
         </div>
       )}
 
-      {/* Shared Target Selector */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs mb-6">
+      {/* Shared Target Selector (for Ingest & Review) */}
+      {activeTab !== "users" && (
+        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs mb-6">
         <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">
           1. Select Target Exam, Unit &amp; Topic (Sub-Unit)
         </h3>
@@ -387,6 +565,7 @@ export const AdminClient: React.FC<AdminClientProps> = ({ exams: initialExams })
           </div>
         </div>
       </div>
+      )}
 
       {/* TAB 1: UNIVERSAL QUESTION INGESTION */}
       {activeTab === "ingest" && (
@@ -644,6 +823,247 @@ export const AdminClient: React.FC<AdminClientProps> = ({ exams: initialExams })
               ))}
             </div>
           )}
+        </div>
+      )}
+
+      {/* TAB 3: GRANULAR USER ACCESS CONTROL */}
+      {activeTab === "users" && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Left: Users List */}
+          <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs space-y-3 h-fit">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                Signed-Up Users ({usersList.length})
+              </h3>
+            </div>
+
+            <div className="relative">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={userSearch}
+                onChange={(e) => setUserSearch(e.target.value)}
+                placeholder="Search name or email..."
+                className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+              />
+            </div>
+
+            <div className="divide-y divide-slate-100 max-h-[520px] overflow-y-auto no-scrollbar">
+              {filteredUsers.length === 0 ? (
+                <p className="text-xs text-slate-500 py-6 text-center">No users found.</p>
+              ) : (
+                filteredUsers.map((u) => {
+                  const isSelected = selectedUser?.id === u.id;
+                  return (
+                    <button
+                      key={u.id}
+                      type="button"
+                      onClick={() => handleSelectUser(u)}
+                      className={`w-full text-left py-3 px-3 rounded-xl transition-colors cursor-pointer my-0.5 ${
+                        isSelected ? "bg-sky-50 border border-sky-200" : "hover:bg-slate-50"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-bold text-slate-900 truncate">
+                          {u.fullName}
+                        </span>
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase shrink-0 ${
+                            u.role === "admin"
+                              ? "bg-purple-100 text-purple-800"
+                              : "bg-slate-100 text-slate-600"
+                          }`}
+                        >
+                          {u.role}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500 truncate mt-0.5">{u.email}</p>
+                      <p className="text-[11px] font-semibold text-sky-700 mt-1">
+                        {getAccessSummary(u)}
+                      </p>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </div>
+
+          {/* Right: Granular Exam / Unit / Topic Access Editor */}
+          <div className="lg:col-span-2 bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs">
+            {!selectedUser ? (
+              <div className="py-12 text-center text-sm text-slate-500">
+                Select a user on the left to manage their syllabus access.
+              </div>
+            ) : (
+              <div className="space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-lg font-extrabold text-slate-900">
+                        {selectedUser.fullName}
+                      </h3>
+                      <span
+                        className={`text-[11px] font-bold px-2 py-0.5 rounded-full uppercase ${
+                          selectedUser.role === "admin"
+                            ? "bg-purple-100 text-purple-800"
+                            : "bg-slate-100 text-slate-700"
+                        }`}
+                      >
+                        {selectedUser.role}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500">{selectedUser.email}</p>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={isPending}
+                    onClick={() => handleToggleUserRole(selectedUser)}
+                    className="text-xs font-bold px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
+                  >
+                    <Shield className="w-3.5 h-3.5 text-purple-600" />
+                    <span>
+                      {selectedUser.role === "admin" ? "Demote to Student" : "Promote to Admin"}
+                    </span>
+                  </button>
+                </div>
+
+                {selectedUser.role === "admin" ? (
+                  <div className="p-4 rounded-xl bg-purple-50 border border-purple-200 text-xs text-purple-900 leading-relaxed">
+                    <strong>Administrator Account:</strong> Admins automatically have full access to
+                    all exams, units, topics, and the Admin CMS. Demote this user to{" "}
+                    <strong>Student</strong> if you want to restrict them to specific exams or
+                    topics.
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDraftRules(
+                              examsList.map((e) => ({
+                                examId: e.id,
+                                unitId: null,
+                                subUnitId: null,
+                              }))
+                            )
+                          }
+                          className="text-xs font-bold px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 cursor-pointer"
+                        >
+                          Grant All Exams
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDraftRules([])}
+                          className="text-xs font-bold px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
+                        >
+                          Revoke All
+                        </button>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={isPending}
+                        onClick={handleSaveUserAccess}
+                        className="text-xs sm:text-sm font-bold px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white flex items-center gap-1.5 cursor-pointer shadow-xs"
+                      >
+                        <Check className="w-4 h-4 text-emerald-400" />
+                        <span>Save Access</span>
+                      </button>
+                    </div>
+
+                    <div className="space-y-4 max-h-[540px] overflow-y-auto no-scrollbar pr-1">
+                      {examsList.map((exam) => {
+                        const wholeExam = hasWholeExam(exam.id);
+                        return (
+                          <div
+                            key={exam.id}
+                            className="border border-slate-200 rounded-2xl overflow-hidden"
+                          >
+                            {/* Exam Level Toggle */}
+                            <label className="flex items-center justify-between gap-3 p-3.5 bg-slate-50 border-b border-slate-200 cursor-pointer">
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <input
+                                  type="checkbox"
+                                  checked={wholeExam}
+                                  onChange={() => toggleWholeExam(exam.id)}
+                                  className="w-4 h-4 accent-sky-600 rounded cursor-pointer"
+                                />
+                                <span className="text-sm font-bold text-slate-900 truncate">
+                                  {exam.title}
+                                </span>
+                              </div>
+                              <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-600 shrink-0">
+                                {wholeExam ? "Whole Exam Granted" : "Partial / Custom"}
+                              </span>
+                            </label>
+
+                            {/* Units & Topics */}
+                            <div className="divide-y divide-slate-100 p-3 space-y-3">
+                              {exam.units.map((unit) => {
+                                const wholeUnit = hasWholeUnit(exam.id, unit.id);
+                                return (
+                                  <div key={unit.id} className="pt-2 first:pt-0">
+                                    <label className="flex items-center gap-2 cursor-pointer mb-2">
+                                      <input
+                                        type="checkbox"
+                                        checked={wholeUnit}
+                                        onChange={() => toggleWholeUnit(exam, unit.id)}
+                                        className="w-4 h-4 accent-sky-600 rounded cursor-pointer"
+                                      />
+                                      <span className="text-xs font-bold text-slate-800">
+                                        {unit.paper ? `[${unit.paper}] ` : ""}
+                                        {unit.title}
+                                      </span>
+                                      <span className="text-[10px] font-semibold text-slate-400">
+                                        (Whole Unit)
+                                      </span>
+                                    </label>
+
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pl-6">
+                                      {unit.subUnits.map((sub) => {
+                                        const topicChecked = hasTopicAccess(
+                                          exam.id,
+                                          unit.id,
+                                          sub.id
+                                        );
+                                        return (
+                                          <label
+                                            key={sub.id}
+                                            className={`flex items-center gap-2 p-2 rounded-lg border text-xs cursor-pointer transition-colors ${
+                                              topicChecked
+                                                ? "bg-sky-50/70 border-sky-200 text-slate-900 font-medium"
+                                                : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
+                                            }`}
+                                          >
+                                            <input
+                                              type="checkbox"
+                                              checked={topicChecked}
+                                              onChange={() =>
+                                                toggleTopicAccess(exam, unit.id, sub.id)
+                                              }
+                                              className="w-3.5 h-3.5 accent-sky-600 rounded cursor-pointer shrink-0"
+                                            />
+                                            <span className="truncate">{sub.title}</span>
+                                          </label>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       )}
 

@@ -10,11 +10,13 @@ export const Navbar: React.FC = () => {
   const pathname = usePathname();
   const { data: session, status } = useSession();
 
+  const isAdmin = (session?.user as { role?: string } | undefined)?.role === "admin";
+
   const navItems = [
     { href: "/", label: "Syllabus Hub", icon: BookOpen },
     { href: "/notebook", label: "Error Notebook", icon: BookmarkCheck },
     { href: "/analytics", label: "Analytics", icon: BarChart3 },
-    { href: "/admin", label: "Admin CMS", icon: ShieldAlert },
+    ...(isAdmin ? [{ href: "/admin", label: "Admin CMS", icon: ShieldAlert }] : []),
   ];
 
   return (

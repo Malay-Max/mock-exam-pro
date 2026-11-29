@@ -2,13 +2,23 @@
 
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
-import { exams, units, subUnits, questions, options } from "@/db/schema";
+import { exams, units, subUnits, questions, options, users, userSyllabusAccess } from "@/db/schema";
 import { eq, asc, desc } from "drizzle-orm";
 import { ParsedQuestion } from "@/lib/parser";
 import { localStore } from "@/lib/storage";
+import { auth } from "@/auth";
 
 const isUuid = (id?: string | null) =>
   !!id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+
+async function requireAdmin() {
+  const session = await auth();
+  const role = (session?.user as { role?: string } | undefined)?.role;
+  if (!session?.user || role !== "admin") {
+    throw new Error("Unauthorized: Admin access required.");
+  }
+  return session.user;
+}
 
 function revalidateAppPaths() {
   revalidatePath("/");
@@ -18,6 +28,7 @@ function revalidateAppPaths() {
 }
 
 export async function createExam(title: string, slug: string, description?: string) {
+  await requireAdmin();
   try {
     const [exam] = await db
       .insert(exams)
@@ -37,6 +48,7 @@ export async function createExam(title: string, slug: string, description?: stri
 }
 
 export async function createUnit(examId: string, unitNumber: number, title: string, paper?: string) {
+  await requireAdmin();
   try {
     const [unit] = await db
       .insert(units)
@@ -48,6 +60,7 @@ export async function createUnit(examId: string, unitNumber: number, title: stri
         orderIndex: unitNumber,
       })
       .returning();
+    revalidateAppPaths();
     return { success: true, unit };
   } catch (error) {
     console.warn("DB offline, creating unit in local store:", (error as Error).message);
@@ -57,6 +70,7 @@ export async function createUnit(examId: string, unitNumber: number, title: stri
 }
 
 export async function createSubUnit(unitId: string, title: string, prescribedTexts?: string[]) {
+  await requireAdmin();
   try {
     const [subUnit] = await db
       .insert(subUnits)
@@ -66,6 +80,7 @@ export async function createSubUnit(unitId: string, title: string, prescribedTex
         prescribedTexts: prescribedTexts ? JSON.stringify(prescribedTexts) : null,
       })
       .returning();
+    revalidateAppPaths();
     return { success: true, subUnit };
   } catch (error) {
     console.warn("DB offline, creating sub-unit in local store:", (error as Error).message);
@@ -75,6 +90,7 @@ export async function createSubUnit(unitId: string, title: string, prescribedTex
 }
 
 export async function updateExam(examId: string, title: string, description?: string) {
+  await requireAdmin();
   try {
     await db
       .update(exams)
@@ -83,6 +99,7 @@ export async function updateExam(examId: string, title: string, description?: st
         description: description !== undefined ? description : undefined,
       })
       .where(eq(exams.id, examId));
+    revalidateAppPaths();
     return { success: true };
   } catch (error) {
     console.warn("DB offline, updating exam in local store");
@@ -92,6 +109,7 @@ export async function updateExam(examId: string, title: string, description?: st
 }
 
 export async function deleteExam(examId: string) {
+  await requireAdmin();
   try {
     if (!isUuid(examId)) {
       localStore.deleteExam(examId);
@@ -109,6 +127,7 @@ export async function deleteExam(examId: string) {
 }
 
 export async function updateUnit(unitId: string, title: string, unitNumber?: number, paper?: string | null) {
+  await requireAdmin();
   try {
     await db
       .update(units)
@@ -118,6 +137,7 @@ export async function updateUnit(unitId: string, title: string, unitNumber?: num
         paper: paper !== undefined ? (paper ? paper.trim() : null) : undefined,
       })
       .where(eq(units.id, unitId));
+    revalidateAppPaths();
     return { success: true };
   } catch (error) {
     console.warn("DB offline, updating unit in local store");
@@ -127,8 +147,10 @@ export async function updateUnit(unitId: string, title: string, unitNumber?: num
 }
 
 export async function deleteUnit(unitId: string) {
+  await requireAdmin();
   try {
     await db.delete(units).where(eq(units.id, unitId));
+    revalidateAppPaths();
     return { success: true };
   } catch (error) {
     console.warn("DB offline, deleting unit in local store");
@@ -138,6 +160,7 @@ export async function deleteUnit(unitId: string) {
 }
 
 export async function updateSubUnit(subUnitId: string, title: string, prescribedTexts?: string[]) {
+  await requireAdmin();
   try {
     await db
       .update(subUnits)
@@ -146,6 +169,7 @@ export async function updateSubUnit(subUnitId: string, title: string, prescribed
         prescribedTexts: prescribedTexts !== undefined ? (prescribedTexts.length > 0 ? JSON.stringify(prescribedTexts) : null) : undefined,
       })
       .where(eq(subUnits.id, subUnitId));
+    revalidateAppPaths();
     return { success: true };
   } catch (error) {
     console.warn("DB offline, updating sub-unit in local store");
@@ -155,8 +179,10 @@ export async function updateSubUnit(subUnitId: string, title: string, prescribed
 }
 
 export async function deleteSubUnit(subUnitId: string) {
+  await requireAdmin();
   try {
     await db.delete(subUnits).where(eq(subUnits.id, subUnitId));
+    revalidateAppPaths();
     return { success: true };
   } catch (error) {
     console.warn("DB offline, deleting sub-unit in local store");
@@ -166,6 +192,7 @@ export async function deleteSubUnit(subUnitId: string) {
 }
 
 export async function batchImportQuestions(subUnitId: string, parsedQuestions: ParsedQuestion[]) {
+  await requireAdmin();
   try {
     if (!isUuid(subUnitId)) {
       const count = localStore.batchImportQuestions(subUnitId, parsedQuestions);
@@ -208,6 +235,7 @@ export async function batchImportQuestions(subUnitId: string, parsedQuestions: P
 }
 
 export async function getSubUnitQuestions(subUnitId: string) {
+  await requireAdmin();
   try {
     if (!isUuid(subUnitId)) {
       const localQs = localStore.getQuestionsForSubUnits([subUnitId], 200);
@@ -239,6 +267,7 @@ export async function updateQuestion(
   correctOptionKey: string,
   explanation?: string
 ) {
+  await requireAdmin();
   try {
     if (!isUuid(questionId)) {
       localStore.updateQuestion(
@@ -285,6 +314,7 @@ export async function updateQuestion(
 }
 
 export async function deleteQuestion(questionId: string) {
+  await requireAdmin();
   try {
     if (!isUuid(questionId)) {
       localStore.deleteQuestion(questionId);
@@ -299,4 +329,87 @@ export async function deleteQuestion(questionId: string) {
     localStore.deleteQuestion(questionId);
     return { success: true };
   }
+}
+
+export interface AdminUserRecord {
+  id: string;
+  fullName: string;
+  email: string;
+  role: "admin" | "student";
+  createdAt: Date;
+  accessRules: { examId: string; unitId: string | null; subUnitId: string | null }[];
+}
+
+export async function getUsersWithAccess(): Promise<{
+  success: boolean;
+  users: AdminUserRecord[];
+}> {
+  await requireAdmin();
+  try {
+    const userRows = await db.query.users.findMany({
+      orderBy: [desc(users.createdAt)],
+    });
+    const accessRows = await db.query.userSyllabusAccess.findMany();
+
+    const formatted: AdminUserRecord[] = userRows.map((u) => ({
+      id: u.id,
+      fullName: u.fullName,
+      email: u.email,
+      role: u.role,
+      createdAt: u.createdAt,
+      accessRules: accessRows
+        .filter((a) => a.userId === u.id)
+        .map((a) => ({
+          examId: a.examId,
+          unitId: a.unitId,
+          subUnitId: a.subUnitId,
+        })),
+    }));
+
+    return { success: true, users: formatted };
+  } catch (error) {
+    console.warn("Failed to load users with access:", (error as Error).message);
+    return { success: true, users: [] };
+  }
+}
+
+export async function updateUserRole(userId: string, role: "admin" | "student") {
+  const currentAdmin = await requireAdmin();
+  if (!isUuid(userId)) {
+    return { success: false, error: "Invalid user ID" };
+  }
+  if (currentAdmin.id === userId && role !== "admin") {
+    return { success: false, error: "You cannot demote your own admin account." };
+  }
+
+  await db.update(users).set({ role, updatedAt: new Date() }).where(eq(users.id, userId));
+  revalidateAppPaths();
+  return { success: true };
+}
+
+export async function saveUserSyllabusAccess(
+  userId: string,
+  rules: { examId: string; unitId?: string | null; subUnitId?: string | null }[]
+) {
+  await requireAdmin();
+  if (!isUuid(userId)) {
+    return { success: false, error: "Invalid user ID" };
+  }
+
+  await db.delete(userSyllabusAccess).where(eq(userSyllabusAccess.userId, userId));
+
+  const validRules = rules.filter((r) => isUuid(r.examId));
+  if (validRules.length > 0) {
+    await db.insert(userSyllabusAccess).values(
+      validRules.map((r) => ({
+        userId,
+        examId: r.examId,
+        unitId: r.unitId && isUuid(r.unitId) ? r.unitId : null,
+        subUnitId: r.subUnitId && isUuid(r.subUnitId) ? r.subUnitId : null,
+      }))
+    );
+  }
+
+  revalidateAppPaths();
+  return { success: true };
 }

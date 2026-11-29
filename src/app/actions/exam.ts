@@ -6,6 +6,10 @@ import { inArray, eq } from "drizzle-orm";
 import { QuestionData } from "@/store/useAppStore";
 import { localStore } from "@/lib/storage";
 import { auth } from "@/auth";
+import { filterAccessibleSubUnitIds } from "@/lib/access";
+
+const isUuid = (id?: string | null) =>
+  !!id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
 
 export async function getQuestionsForSubUnits(
   subUnitIds: string[],
@@ -16,8 +20,20 @@ export async function getQuestionsForSubUnits(
       return { success: true, questions: [] };
     }
 
+    const session = await auth();
+    const role = (session?.user as { role?: string } | undefined)?.role;
+    let allowedSubUnitIds = subUnitIds;
+
+    if (role !== "admin" && isUuid(session?.user?.id)) {
+      const uuidCandidates = subUnitIds.filter((id) => isUuid(id));
+      allowedSubUnitIds = await filterAccessibleSubUnitIds(session!.user!.id!, uuidCandidates);
+      if (allowedSubUnitIds.length === 0) {
+        return { success: true, questions: [] };
+      }
+    }
+
     const qRecords = await db.query.questions.findMany({
-      where: inArray(questions.subUnitId, subUnitIds),
+      where: inArray(questions.subUnitId, allowedSubUnitIds),
       with: {
         options: true,
         subUnit: {
