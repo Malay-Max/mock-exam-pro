@@ -124,14 +124,14 @@ export const StickyLauncher: React.FC<StickyLauncherProps> = ({
             </div>
 
             {/* Test Launch Buttons */}
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="grid grid-cols-3 gap-1.5 sm:gap-2 w-full sm:w-auto shrink-0">
               {/* Mode 1: Timed Exam */}
               <button
                 type="button"
                 onClick={() => openConfigModal("timed_exam")}
-                className="flex-1 sm:flex-none text-xs sm:text-sm font-bold bg-slate-900 hover:bg-slate-800 text-white px-3 sm:px-4 py-2 rounded-xl flex items-center justify-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+                className="h-10 px-2 sm:px-3.5 text-[11px] sm:text-sm font-bold bg-slate-900 hover:bg-slate-800 text-white rounded-xl flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap shadow-sm transition-colors cursor-pointer"
               >
-                <Timer className="w-4 h-4 text-amber-400" />
+                <Timer className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400 shrink-0" />
                 <span>Timed Exam</span>
               </button>
 
@@ -139,9 +139,9 @@ export const StickyLauncher: React.FC<StickyLauncherProps> = ({
               <button
                 type="button"
                 onClick={() => openConfigModal("instant_quiz")}
-                className="flex-1 sm:flex-none text-xs sm:text-sm font-bold bg-sky-600 hover:bg-sky-700 text-white px-3.5 sm:px-4 py-2 rounded-xl flex items-center justify-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+                className="h-10 px-2 sm:px-3.5 text-[11px] sm:text-sm font-bold bg-sky-600 hover:bg-sky-700 text-white rounded-xl flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap shadow-sm transition-colors cursor-pointer"
               >
-                <Zap className="w-4 h-4" />
+                <Zap className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                 <span>Quiz Mode</span>
               </button>
 
@@ -150,9 +150,9 @@ export const StickyLauncher: React.FC<StickyLauncherProps> = ({
                 <button
                   type="button"
                   onClick={onStartBrowse}
-                  className="flex-1 sm:flex-none text-xs sm:text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 sm:px-4 py-2 rounded-xl flex items-center justify-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+                  className="h-10 px-2 sm:px-3.5 text-[11px] sm:text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap shadow-sm transition-colors cursor-pointer"
                 >
-                  <BookOpen className="w-4 h-4" />
+                  <BookOpen className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                   <span>Browse</span>
                 </button>
               )}
