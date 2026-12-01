@@ -1,5 +1,5 @@
-const CACHE_NAME = "mockexam-pro-v2";
-const APP_SHELL_ROUTES = ["/offline", "/exam", "/quiz", "/manifest.webmanifest", "/icon.svg"];
+const CACHE_NAME = "mockexam-pro-v3";
+const APP_SHELL_ROUTES = ["/offline", "/exam", "/quiz", "/browse", "/manifest.webmanifest", "/icon.svg"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

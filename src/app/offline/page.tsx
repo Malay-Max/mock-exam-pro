@@ -33,6 +33,7 @@ interface GroupedSubUnit {
 export default function OfflinePacksPage() {
   const router = useRouter();
   const startSession = useAppStore((s) => s.startSession);
+  const startBrowse = useAppStore((s) => s.startBrowse);
 
   const [packs, setPacks] = useState<OfflinePack[]>([]);
   const [selectedSubUnitIds, setSelectedSubUnitIds] = useState<string[]>([]);
@@ -128,7 +129,7 @@ export default function OfflinePacksPage() {
     return list;
   }, [packs, selectedSubUnitIds]);
 
-  const navigateToRunner = (path: "/exam" | "/quiz") => {
+  const navigateToRunner = (path: "/exam" | "/quiz" | "/browse") => {
     if (typeof navigator !== "undefined" && !navigator.onLine) {
       window.location.assign(path);
     } else {
@@ -172,6 +173,12 @@ export default function OfflinePacksPage() {
       streak: 0,
     });
     navigateToRunner("/quiz");
+  };
+
+  const handleStartBrowse = () => {
+    if (selectedQuestions.length === 0) return;
+    startBrowse(selectedQuestions);
+    navigateToRunner("/browse");
   };
 
   const handleSyncPending = async () => {
@@ -391,6 +398,7 @@ export default function OfflinePacksPage() {
           availableQuestionsCount={selectedQuestions.length}
           onStartTimedExam={handleStartTimedExam}
           onStartInstantQuiz={handleStartInstantQuiz}
+          onStartBrowse={handleStartBrowse}
           onClear={() => setSelectedSubUnitIds([])}
           onSelectAllExams={() => setSelectedSubUnitIds(allAvailableSubUnitIds)}
         />

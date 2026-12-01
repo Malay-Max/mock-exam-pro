@@ -1,13 +1,14 @@
 "use client";
 
 import React, { useState } from "react";
-import { Timer, X, Zap } from "lucide-react";
+import { Timer, X, Zap, BookOpen } from "lucide-react";
 
 interface StickyLauncherProps {
   selectedCount: number;
   availableQuestionsCount: number;
   onStartTimedExam: (questionLimit: number, durationMinutes: number) => void;
   onStartInstantQuiz: (questionLimit: number) => void;
+  onStartBrowse?: () => void;
   onClear: () => void;
   onSelectAllExams: () => void;
 }
@@ -17,6 +18,7 @@ export const StickyLauncher: React.FC<StickyLauncherProps> = ({
   availableQuestionsCount,
   onStartTimedExam,
   onStartInstantQuiz,
+  onStartBrowse,
   onClear,
   onSelectAllExams,
 }) => {
@@ -122,7 +124,7 @@ export const StickyLauncher: React.FC<StickyLauncherProps> = ({
             </div>
 
             {/* Test Launch Buttons */}
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {/* Mode 1: Timed Exam */}
               <button
                 type="button"
@@ -137,11 +139,23 @@ export const StickyLauncher: React.FC<StickyLauncherProps> = ({
               <button
                 type="button"
                 onClick={() => openConfigModal("instant_quiz")}
-                className="flex-1 sm:flex-none text-xs sm:text-sm font-bold bg-sky-600 hover:bg-sky-700 text-white px-4 py-2 rounded-xl flex items-center justify-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+                className="flex-1 sm:flex-none text-xs sm:text-sm font-bold bg-sky-600 hover:bg-sky-700 text-white px-3.5 sm:px-4 py-2 rounded-xl flex items-center justify-center gap-1.5 shadow-sm transition-colors cursor-pointer"
               >
                 <Zap className="w-4 h-4" />
                 <span>Quiz Mode</span>
               </button>
+
+              {/* Mode 3: Browse Questions */}
+              {onStartBrowse && (
+                <button
+                  type="button"
+                  onClick={onStartBrowse}
+                  className="flex-1 sm:flex-none text-xs sm:text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 sm:px-4 py-2 rounded-xl flex items-center justify-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+                >
+                  <BookOpen className="w-4 h-4" />
+                  <span>Browse</span>
+                </button>
+              )}
             </div>
           </div>
         </div>

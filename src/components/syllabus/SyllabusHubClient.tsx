@@ -112,6 +112,7 @@ export const SyllabusHubClient: React.FC<SyllabusHubClientProps> = ({
     toggleMarkDone,
     setCompletedSubUnits,
     startSession,
+    startBrowse,
   } = useAppStore();
 
   // Initialize completed sub-units from current hierarchy on first load
@@ -235,6 +236,36 @@ export const SyllabusHubClient: React.FC<SyllabusHubClientProps> = ({
           window.location.assign("/quiz");
         } else {
           router.push("/quiz");
+        }
+      } else {
+        alert("No questions found in the selected sub-units (or save them offline first).");
+      }
+    });
+  };
+
+  // Launch Browse Questions Mode (Read-Only)
+  const handleStartBrowse = async () => {
+    startTransition(async () => {
+      let loadedQuestions =
+        typeof navigator !== "undefined" && !navigator.onLine
+          ? await getOfflineQuestionsForSubUnits(selectedSubUnitIds)
+          : [];
+
+      if (loadedQuestions.length === 0 && (typeof navigator === "undefined" || navigator.onLine)) {
+        try {
+          const res = await downloadOfflinePack(selectedSubUnitIds);
+          if (res.success) loadedQuestions = res.questions;
+        } catch {
+          loadedQuestions = await getOfflineQuestionsForSubUnits(selectedSubUnitIds);
+        }
+      }
+
+      if (loadedQuestions.length > 0) {
+        startBrowse(loadedQuestions);
+        if (typeof navigator !== "undefined" && !navigator.onLine) {
+          window.location.assign("/browse");
+        } else {
+          router.push("/browse");
         }
       } else {
         alert("No questions found in the selected sub-units (or save them offline first).");
@@ -624,6 +655,7 @@ export const SyllabusHubClient: React.FC<SyllabusHubClientProps> = ({
         availableQuestionsCount={availableQuestionsCount}
         onStartTimedExam={handleStartTimedExam}
         onStartInstantQuiz={handleStartInstantQuiz}
+        onStartBrowse={handleStartBrowse}
         onClear={clearSubUnitSelections}
         onSelectAllExams={handleSelectAllSyllabus}
       />

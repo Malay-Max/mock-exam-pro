@@ -35,10 +35,13 @@ interface AppState {
   selectedSubUnitIds: string[];
   completedSubUnitIds: string[];
   activeSession: ExamSessionState | null;
+  browseQuestions: QuestionData[];
   hasHydrated: boolean;
 
   // Actions
   setHasHydrated: (val: boolean) => void;
+  startBrowse: (questions: QuestionData[]) => void;
+  clearBrowse: () => void;
   setActiveExamId: (examId: string) => void;
   toggleSubUnitSelection: (subUnitId: string) => void;
   selectSubUnits: (subUnitIds: string[]) => void;
@@ -67,9 +70,12 @@ export const useAppStore = create<AppState>()(
       selectedSubUnitIds: [],
       completedSubUnitIds: [],
       activeSession: null,
+      browseQuestions: [],
       hasHydrated: false,
 
       setHasHydrated: (val) => set({ hasHydrated: val }),
+      startBrowse: (questions) => set({ browseQuestions: questions }),
+      clearBrowse: () => set({ browseQuestions: [] }),
 
   setActiveExamId: (examId) => set({ activeExamId: examId, selectedSubUnitIds: [] }),
 
@@ -245,7 +251,10 @@ export const useAppStore = create<AppState>()(
     {
       name: "mockexam-session-store",
       storage: createJSONStorage(() => sessionStorage),
-      partialize: (state) => ({ activeSession: state.activeSession }),
+      partialize: (state) => ({
+        activeSession: state.activeSession,
+        browseQuestions: state.browseQuestions,
+      }),
       onRehydrateStorage: () => (state) => {
         state?.setHasHydrated(true);
       },
