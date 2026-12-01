@@ -20,6 +20,7 @@ export default function ExamPage() {
 
   const {
     activeSession,
+    hasHydrated,
     selectOption,
     clearOption,
     toggleMarkForReview,
@@ -32,14 +33,20 @@ export default function ExamPage() {
     exitSession,
   } = useAppStore();
 
-  // Redirect if unauthenticated or no active session
+  // Redirect if unauthenticated (online) or no active session after hydration
   useEffect(() => {
-    if (status === "unauthenticated") {
+    if (!hasHydrated) return;
+    const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
+    if (status === "unauthenticated" && !isOffline && !activeSession) {
       router.push("/login");
-    } else if (status === "authenticated" && !activeSession) {
-      router.push("/");
+    } else if (!activeSession) {
+      if (isOffline) {
+        window.location.assign("/offline");
+      } else if (status === "authenticated") {
+        router.push("/");
+      }
     }
-  }, [status, activeSession, router]);
+  }, [hasHydrated, status, activeSession, router]);
 
   // Timer interval
   useEffect(() => {

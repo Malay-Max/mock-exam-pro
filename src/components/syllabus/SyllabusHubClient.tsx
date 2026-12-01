@@ -189,7 +189,11 @@ export const SyllabusHubClient: React.FC<SyllabusHubClientProps> = ({
           instantFeedback: {},
           streak: 0,
         });
-        router.push("/exam");
+        if (typeof navigator !== "undefined" && !navigator.onLine) {
+          window.location.assign("/exam");
+        } else {
+          router.push("/exam");
+        }
       } else {
         alert("No questions found in the selected sub-units (or save them offline first).");
       }
@@ -227,7 +231,11 @@ export const SyllabusHubClient: React.FC<SyllabusHubClientProps> = ({
           instantFeedback: {},
           streak: 0,
         });
-        router.push("/quiz");
+        if (typeof navigator !== "undefined" && !navigator.onLine) {
+          window.location.assign("/quiz");
+        } else {
+          router.push("/quiz");
+        }
       } else {
         alert("No questions found in the selected sub-units (or save them offline first).");
       }

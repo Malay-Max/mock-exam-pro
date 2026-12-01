@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { persist, createJSONStorage } from "zustand/middleware";
 
 export interface QuestionData {
   id: string;
@@ -34,8 +35,10 @@ interface AppState {
   selectedSubUnitIds: string[];
   completedSubUnitIds: string[];
   activeSession: ExamSessionState | null;
+  hasHydrated: boolean;
 
   // Actions
+  setHasHydrated: (val: boolean) => void;
   setActiveExamId: (examId: string) => void;
   toggleSubUnitSelection: (subUnitId: string) => void;
   selectSubUnits: (subUnitIds: string[]) => void;
@@ -57,11 +60,16 @@ interface AppState {
   exitSession: () => void;
 }
 
-export const useAppStore = create<AppState>((set, get) => ({
-  activeExamId: null,
-  selectedSubUnitIds: [],
-  completedSubUnitIds: [],
-  activeSession: null,
+export const useAppStore = create<AppState>()(
+  persist(
+    (set, get) => ({
+      activeExamId: null,
+      selectedSubUnitIds: [],
+      completedSubUnitIds: [],
+      activeSession: null,
+      hasHydrated: false,
+
+      setHasHydrated: (val) => set({ hasHydrated: val }),
 
   setActiveExamId: (examId) => set({ activeExamId: examId, selectedSubUnitIds: [] }),
 
@@ -232,5 +240,15 @@ export const useAppStore = create<AppState>((set, get) => ({
     });
   },
 
-  exitSession: () => set({ activeSession: null }),
-}));
+      exitSession: () => set({ activeSession: null }),
+    }),
+    {
+      name: "mockexam-session-store",
+      storage: createJSONStorage(() => sessionStorage),
+      partialize: (state) => ({ activeSession: state.activeSession }),
+      onRehydrateStorage: () => (state) => {
+        state?.setHasHydrated(true);
+      },
+    }
+  )
+);

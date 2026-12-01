@@ -17,6 +17,7 @@ export default function QuizPage() {
 
   const {
     activeSession,
+    hasHydrated,
     selectOption,
     nextQuestion,
     prevQuestion,
@@ -26,12 +27,18 @@ export default function QuizPage() {
   } = useAppStore();
 
   useEffect(() => {
-    if (status === "unauthenticated") {
+    if (!hasHydrated) return;
+    const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
+    if (status === "unauthenticated" && !isOffline && !activeSession) {
       router.push("/login");
-    } else if (status === "authenticated" && !activeSession) {
-      router.push("/");
+    } else if (!activeSession) {
+      if (isOffline) {
+        window.location.assign("/offline");
+      } else if (status === "authenticated") {
+        router.push("/");
+      }
     }
-  }, [status, activeSession, router]);
+  }, [hasHydrated, status, activeSession, router]);
 
   // Keyboard navigation for Instant Quiz Mode
   useEffect(() => {

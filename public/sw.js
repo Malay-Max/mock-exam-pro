@@ -1,4 +1,4 @@
-const CACHE_NAME = "mockexam-pro-v1";
+const CACHE_NAME = "mockexam-pro-v2";
 const APP_SHELL_ROUTES = ["/offline", "/exam", "/quiz", "/manifest.webmanifest", "/icon.svg"];
 
 self.addEventListener("install", (event) => {
@@ -60,7 +60,7 @@ self.addEventListener("fetch", (event) => {
           return res;
         })
         .catch(async () => {
-          const cached = await caches.match(req);
+          const cached = (await caches.match(req)) || (await caches.match(url.pathname));
           if (cached) return cached;
           const offlineFallback = await caches.match("/offline");
           if (offlineFallback) return offlineFallback;
