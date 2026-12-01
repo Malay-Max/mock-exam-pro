@@ -5,9 +5,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
 import { useAppStore } from "@/store/useAppStore";
-import { BookOpen, BookmarkCheck, BarChart3, Settings, LogIn, LogOut } from "lucide-react";
+import { BookOpen, BookmarkCheck, BarChart3, Settings, LogIn, LogOut, Tablet } from "lucide-react";
 
-export const MobileNav: React.FC = () => {
+export const MobileNav: React.FC<{ studySyncEnabled?: boolean }> = ({
+  studySyncEnabled = false,
+}) => {
   const pathname = usePathname();
   const { data: session } = useSession();
   const activeSession = useAppStore((s) => s.activeSession);
@@ -27,12 +29,17 @@ export const MobileNav: React.FC = () => {
     { href: "/", label: "Syllabus", icon: BookOpen },
     { href: "/notebook", label: "Errors", icon: BookmarkCheck },
     { href: "/analytics", label: "Analytics", icon: BarChart3 },
+    ...(studySyncEnabled ? [{ href: "/study-tracker", label: "Tracker", icon: Tablet }] : []),
     ...(isAdmin ? [{ href: "/admin", label: "Admin", icon: Settings }] : []),
   ];
 
+  const totalCols = items.length + 1;
+  const gridColsClass =
+    totalCols === 6 ? "grid-cols-6" : totalCols === 5 ? "grid-cols-5" : "grid-cols-4";
+
   return (
     <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200">
-      <div className={`grid ${isAdmin ? "grid-cols-5" : "grid-cols-4"} h-14`}>
+      <div className={`grid ${gridColsClass} h-14`}>
         {items.map((item) => {
           const Icon = item.icon;
           const isActive = pathname === item.href;

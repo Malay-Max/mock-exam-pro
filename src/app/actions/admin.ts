@@ -7,6 +7,7 @@ import { eq, asc, desc } from "drizzle-orm";
 import { ParsedQuestion } from "@/lib/parser";
 import { localStore } from "@/lib/storage";
 import { auth } from "@/auth";
+import { generateStudySyncToken } from "@/lib/study-sync-auth";
 
 const isUuid = (id?: string | null) =>
   !!id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
@@ -336,6 +337,8 @@ export interface AdminUserRecord {
   fullName: string;
   email: string;
   role: "admin" | "student";
+  studySyncEnabled: boolean;
+  studySyncToken: string | null;
   createdAt: Date;
   accessRules: { examId: string; unitId: string | null; subUnitId: string | null }[];
 }
@@ -356,6 +359,8 @@ export async function getUsersWithAccess(): Promise<{
       fullName: u.fullName,
       email: u.email,
       role: u.role,
+      studySyncEnabled: u.studySyncEnabled,
+      studySyncToken: u.studySyncToken,
       createdAt: u.createdAt,
       accessRules: accessRows
         .filter((a) => a.userId === u.id)
@@ -412,4 +417,79 @@ export async function saveUserSyllabusAccess(
 
   revalidateAppPaths();
   return { success: true };
+}
+
+export async function toggleUserStudySync(
+  userId: string,
+  enabled: boolean
+): Promise<{
+  success: boolean;
+  error?: string;
+  studySyncEnabled?: boolean;
+  studySyncToken?: string | null;
+}> {
+  await requireAdmin();
+  if (!isUuid(userId)) {
+    return { success: false, error: "Invalid user ID" };
+  }
+
+  const [existing] = await db
+    .select({ id: users.id, studySyncToken: users.studySyncToken })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+
+  if (!existing) {
+    return { success: false, error: "User not found" };
+  }
+
+  const nextToken =
+    enabled && !existing.studySyncToken
+      ? generateStudySyncToken()
+      : existing.studySyncToken;
+
+  await db
+    .update(users)
+    .set({
+      studySyncEnabled: enabled,
+      studySyncToken: nextToken,
+    })
+    .where(eq(users.id, userId));
+
+  revalidateAppPaths();
+  return {
+    success: true,
+    studySyncEnabled: enabled,
+    studySyncToken: nextToken,
+  };
+}
+
+export async function regenerateUserStudySyncToken(
+  userId: string
+): Promise<{
+  success: boolean;
+  error?: string;
+  studySyncToken?: string;
+}> {
+  await requireAdmin();
+  if (!isUuid(userId)) {
+    return { success: false, error: "Invalid user ID" };
+  }
+
+  const newToken = generateStudySyncToken();
+  const updated = await db
+    .update(users)
+    .set({ studySyncToken: newToken })
+    .where(eq(users.id, userId))
+    .returning({ id: users.id });
+
+  if (updated.length === 0) {
+    return { success: false, error: "User not found" };
+  }
+
+  revalidateAppPaths();
+  return {
+    success: true,
+    studySyncToken: newToken,
+  };
 }

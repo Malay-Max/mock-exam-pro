@@ -10,6 +10,8 @@ import {
   deleteQuestion,
   updateUserRole,
   saveUserSyllabusAccess,
+  toggleUserStudySync,
+  regenerateUserStudySyncToken,
   AdminUserRecord,
 } from "@/app/actions/admin";
 import { ExamWithHierarchy } from "@/app/actions/syllabus";
@@ -27,6 +29,9 @@ import {
   Users,
   Shield,
   Check,
+  Tablet,
+  Copy,
+  KeyRound,
 } from "lucide-react";
 
 interface AdminClientProps {
@@ -401,6 +406,54 @@ export const AdminClient: React.FC<AdminClientProps> = ({
         showBanner(`${user.fullName} is now ${newRole}.`);
       } else {
         alert(res.error || "Failed to update role.");
+      }
+    });
+  };
+
+  const handleToggleStudySync = (user: AdminUserRecord) => {
+    const nextEnabled = !user.studySyncEnabled;
+    startTransition(async () => {
+      const res = await toggleUserStudySync(user.id, nextEnabled);
+      if (res.success) {
+        setUsersList((prev) =>
+          prev.map((u) =>
+            u.id === user.id
+              ? {
+                  ...u,
+                  studySyncEnabled: Boolean(res.studySyncEnabled),
+                  studySyncToken: res.studySyncToken ?? u.studySyncToken,
+                }
+              : u
+          )
+        );
+        showBanner(
+          `Kindle Study Sync ${nextEnabled ? "enabled" : "disabled"} for ${user.fullName}.`
+        );
+      } else {
+        alert(res.error || "Failed to toggle Study Sync.");
+      }
+    });
+  };
+
+  const handleRegenerateStudyToken = (user: AdminUserRecord) => {
+    if (
+      !confirm(
+        `Regenerate API token for ${user.fullName}? Their Kindle will need the new token.`
+      )
+    ) {
+      return;
+    }
+    startTransition(async () => {
+      const res = await regenerateUserStudySyncToken(user.id);
+      if (res.success && res.studySyncToken) {
+        setUsersList((prev) =>
+          prev.map((u) =>
+            u.id === user.id ? { ...u, studySyncToken: res.studySyncToken! } : u
+          )
+        );
+        showBanner(`Generated a new Study Sync token for ${user.fullName}.`);
+      } else {
+        alert(res.error || "Failed to regenerate token.");
       }
     });
   };
@@ -926,6 +979,71 @@ export const AdminClient: React.FC<AdminClientProps> = ({
                       {selectedUser.role === "admin" ? "Demote to Student" : "Promote to Admin"}
                     </span>
                   </button>
+                </div>
+
+                {/* Kindle Study Tracker Sync Control */}
+                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Tablet className="w-4 h-4 text-sky-600 shrink-0" />
+                      <div>
+                        <h4 className="text-xs font-bold text-slate-900">
+                          Kindle Study Tracker Sync
+                        </h4>
+                        <p className="text-[11px] text-slate-500">
+                          {selectedUser.studySyncEnabled
+                            ? "Enabled — user can push study sessions & live timer via API token."
+                            : "Disabled — Study Tracker tab and sync APIs are hidden for this user."}
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={isPending}
+                      onClick={() => handleToggleStudySync(selectedUser)}
+                      className={`text-xs font-bold px-3 py-1.5 rounded-lg border transition-colors cursor-pointer shrink-0 self-start sm:self-auto ${
+                        selectedUser.studySyncEnabled
+                          ? "bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600"
+                          : "bg-white hover:bg-slate-100 text-slate-700 border-slate-300"
+                      }`}
+                    >
+                      {selectedUser.studySyncEnabled ? "Enabled (Turn Off)" : "Disabled (Turn On)"}
+                    </button>
+                  </div>
+
+                  {selectedUser.studySyncEnabled && selectedUser.studySyncToken && (
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2 pt-2 border-t border-slate-200">
+                      <div className="flex-1 flex items-center gap-2 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 min-w-0">
+                        <KeyRound className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <code className="text-[11px] font-mono text-slate-800 truncate">
+                          {selectedUser.studySyncToken}
+                        </code>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard?.writeText(selectedUser.studySyncToken || "");
+                            showBanner("API token copied to clipboard.");
+                          }}
+                          className="text-[11px] font-bold px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 flex items-center gap-1 cursor-pointer"
+                        >
+                          <Copy className="w-3 h-3" />
+                          <span>Copy</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isPending}
+                          onClick={() => handleRegenerateStudyToken(selectedUser)}
+                          className="text-[11px] font-bold px-2.5 py-1.5 rounded-lg bg-white hover:bg-amber-50 border border-slate-300 hover:border-amber-300 text-slate-700 hover:text-amber-800 flex items-center gap-1 cursor-pointer"
+                        >
+                          <RefreshCw className="w-3 h-3" />
+                          <span>Regenerate</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {selectedUser.role === "admin" ? (

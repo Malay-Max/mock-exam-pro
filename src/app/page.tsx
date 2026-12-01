@@ -1,6 +1,8 @@
 import { getExams, getExamSyllabus, ExamWithHierarchy } from "@/app/actions/syllabus";
 import { SyllabusHubClient } from "@/components/syllabus/SyllabusHubClient";
 import { LandingPage } from "@/components/landing/LandingPage";
+import { StudyBanner } from "@/components/study/StudyBanner";
+import { getUserStudySyncStatus } from "@/app/actions/study-tracker";
 import { auth } from "@/auth";
 
 // Fallback seed data if database is not connected during initial cold boot
@@ -120,11 +122,18 @@ export default async function HomePage() {
     console.warn("Using fallback hierarchy data:", err);
   }
 
+  const { enabled: studySyncEnabled, activeBanner } = await getUserStudySyncStatus(
+    session.user.id
+  );
+
   return (
-    <SyllabusHubClient
-      initialExams={examList}
-      initialExamHierarchy={activeHierarchy}
-      isAdmin={isAdmin}
-    />
+    <>
+      {studySyncEnabled && <StudyBanner banner={activeBanner} />}
+      <SyllabusHubClient
+        initialExams={examList}
+        initialExamHierarchy={activeHierarchy}
+        isAdmin={isAdmin}
+      />
+    </>
   );
 }

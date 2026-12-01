@@ -1,4 +1,15 @@
-import { pgTable, text, timestamp, boolean, integer, real, uuid, pgEnum } from "drizzle-orm/pg-core";
+import {
+  pgTable,
+  text,
+  timestamp,
+  boolean,
+  integer,
+  real,
+  uuid,
+  pgEnum,
+  jsonb,
+  primaryKey,
+} from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 
 export const userRoleEnum = pgEnum("user_role", ["admin", "student"]);
@@ -13,6 +24,8 @@ export const users = pgTable("users", {
   fullName: text("full_name").notNull(),
   role: userRoleEnum("role").default("student").notNull(),
   targetExamId: uuid("target_exam_id"),
+  studySyncEnabled: boolean("study_sync_enabled").default(false).notNull(),
+  studySyncToken: text("study_sync_token").unique(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
@@ -218,3 +231,94 @@ export const userSyllabusAccessRelations = relations(userSyllabusAccess, ({ one 
     references: [subUnits.id],
   }),
 }));
+
+// --- Kindle Lua Study Tracker Sync Tables ---
+export const studyGoals = pgTable(
+  "study_goals",
+  {
+    userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+    id: text("id").notNull(),
+    deviceId: text("device_id").notNull(),
+    name: text("name").notNull(),
+    status: text("status").default("active").notNull(),
+    createdAtEpoch: integer("created_at_epoch"),
+    endedAtEpoch: integer("ended_at_epoch"),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.id] })]
+);
+
+export const studySubjects = pgTable(
+  "study_subjects",
+  {
+    userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+    id: text("id").notNull(),
+    goalId: text("goal_id").notNull(),
+    deviceId: text("device_id").notNull(),
+    name: text("name").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.id] })]
+);
+
+export const studyUnits = pgTable(
+  "study_units",
+  {
+    userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+    id: text("id").notNull(),
+    subjectId: text("subject_id").notNull(),
+    deviceId: text("device_id").notNull(),
+    name: text("name").notNull(),
+    completed: boolean("completed").default(false).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.id] })]
+);
+
+export const studySessions = pgTable(
+  "study_sessions",
+  {
+    userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+    id: text("id").notNull(),
+    deviceId: text("device_id").notNull(),
+    goalId: text("goal_id").notNull(),
+    subjectId: text("subject_id").notNull(),
+    unitId: text("unit_id"),
+    date: text("date").notNull(),
+    startTime: text("start_time").notNull(),
+    endTime: text("end_time").notNull(),
+    startHour: integer("start_hour").notNull(),
+    durationSeconds: integer("duration_seconds").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.id] })]
+);
+
+export const studyActiveState = pgTable(
+  "study_active_state",
+  {
+    userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+    deviceId: text("device_id").notNull(),
+    activeGoalId: text("active_goal_id"),
+    timerJson: jsonb("timer_json"),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.deviceId] })]
+);
+
+export const studySyncLogs = pgTable("study_sync_logs", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  deviceId: text("device_id").notNull(),
+  syncedAt: timestamp("synced_at").defaultNow().notNull(),
+  goalCount: integer("goal_count").default(0).notNull(),
+  subjectCount: integer("subject_count").default(0).notNull(),
+  unitCount: integer("unit_count").default(0).notNull(),
+  sessionCount: integer("session_count").default(0).notNull(),
+  totalSeconds: integer("total_seconds").default(0).notNull(),
+});
+
+export const studySyncBackups = pgTable("study_sync_backups", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  deviceId: text("device_id").notNull(),
+  syncedAt: timestamp("synced_at").defaultNow().notNull(),
+  payloadJson: jsonb("payload_json").notNull(),
+});
