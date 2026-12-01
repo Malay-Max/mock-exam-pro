@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Check, CheckCircle, Pencil, Trash2, Plus, Clock } from "lucide-react";
+import { Check, CheckCircle, Pencil, Trash2, Plus, Clock, Download, Loader2 } from "lucide-react";
 import { UnitWithSubUnits } from "@/app/actions/syllabus";
 
 function formatStudyDuration(totalSeconds: number): string {
@@ -23,6 +23,9 @@ interface UnitCardProps {
   onAddSubUnit?: (unitId: string) => void;
   onEditSubUnit?: (subUnitId: string, currentTitle: string, currentPrescribedTexts?: string[]) => void;
   onDeleteSubUnit?: (subUnitId: string) => void;
+  isOfflineSaved?: boolean;
+  isSavingOffline?: boolean;
+  onSaveOffline?: (unit: UnitWithSubUnits) => void;
 }
 
 export const UnitCard: React.FC<UnitCardProps> = ({
@@ -37,6 +40,9 @@ export const UnitCard: React.FC<UnitCardProps> = ({
   onAddSubUnit,
   onEditSubUnit,
   onDeleteSubUnit,
+  isOfflineSaved = false,
+  isSavingOffline = false,
+  onSaveOffline,
 }) => {
   const allSubIds = unit.subUnits.map((s) => s.id);
   const selectedCountInUnit = unit.subUnits.filter((s) => selectedSubUnitIds.includes(s.id)).length;
@@ -84,8 +90,31 @@ export const UnitCard: React.FC<UnitCardProps> = ({
             </div>
           </div>
 
-          {/* Unit Actions: Select All + Edit/Delete Icons */}
-          <div className="flex items-center gap-2 self-start sm:self-center shrink-0">
+          {/* Unit Actions: Save Offline + Select All + Edit/Delete Icons */}
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-center shrink-0">
+            {onSaveOffline && unit.totalQuestions > 0 && (
+              <button
+                type="button"
+                onClick={() => onSaveOffline(unit)}
+                disabled={isSavingOffline}
+                title={isOfflineSaved ? "Update saved offline pack" : "Save unit questions for offline practice"}
+                className={`text-xs font-semibold px-2.5 py-1.5 rounded-lg border flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60 ${
+                  isOfflineSaved
+                    ? "bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200"
+                    : "bg-white hover:bg-slate-100 text-slate-700 border-slate-200"
+                }`}
+              >
+                {isSavingOffline ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : isOfflineSaved ? (
+                  <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
+                ) : (
+                  <Download className="w-3.5 h-3.5 text-slate-500" />
+                )}
+                <span>{isSavingOffline ? "Saving..." : isOfflineSaved ? "Saved" : "Save Offline"}</span>
+              </button>
+            )}
+
             {isAllSelected ? (
               <button
                 type="button"

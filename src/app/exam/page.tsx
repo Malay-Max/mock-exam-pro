@@ -7,7 +7,8 @@ import { useAppStore } from "@/store/useAppStore";
 import { QuestionCard } from "@/components/exam/QuestionCard";
 import { QuestionPalette } from "@/components/exam/QuestionPalette";
 import { ExamScorecard } from "@/components/exam/ExamScorecard";
-import { submitExamSession } from "@/app/actions/exam";
+import { submitExamSession, SubmitSessionInput } from "@/app/actions/exam";
+import { queueOfflineSubmission } from "@/lib/offline-db";
 import { Timer, Bookmark, ArrowLeft, ArrowRight, CheckCircle2, AlertTriangle, X } from "lucide-react";
 
 export default function ExamPage() {
@@ -116,7 +117,7 @@ export default function ExamPage() {
     submitSession();
 
     startTransition(async () => {
-      await submitExamSession({
+      const payload: SubmitSessionInput = {
         sessionType: "timed_exam",
         questions: activeSession.questions.map((q) => ({
           id: q.id,
@@ -131,7 +132,18 @@ export default function ExamPage() {
         markedForReview: activeSession.markedForReview,
         durationSeconds: activeSession.timeSpentSeconds + activeSession.timeRemainingSeconds,
         timeSpentSeconds: activeSession.timeSpentSeconds,
-      });
+      };
+
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        await queueOfflineSubmission(payload);
+        return;
+      }
+
+      try {
+        await submitExamSession(payload);
+      } catch {
+        await queueOfflineSubmission(payload);
+      }
     });
   };
 

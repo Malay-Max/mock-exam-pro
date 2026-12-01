@@ -7,8 +7,13 @@ import { UnitCard } from "./UnitCard";
 import { StickyLauncher } from "./StickyLauncher";
 import { KindleMappingModal } from "@/components/study/KindleMappingModal";
 import { useAppStore } from "@/store/useAppStore";
-import { ExamWithHierarchy, getExamSyllabus } from "@/app/actions/syllabus";
-import { getQuestionsForSubUnits } from "@/app/actions/exam";
+import { ExamWithHierarchy, UnitWithSubUnits, getExamSyllabus } from "@/app/actions/syllabus";
+import { getQuestionsForSubUnits, downloadOfflinePack } from "@/app/actions/exam";
+import {
+  getAllOfflinePacks,
+  getOfflineQuestionsForSubUnits,
+  saveOfflinePack,
+} from "@/lib/offline-db";
 import {
   createExam,
   updateExam,
@@ -41,6 +46,46 @@ export const SyllabusHubClient: React.FC<SyllabusHubClientProps> = ({
   const [currentExam, setCurrentExam] = useState<ExamWithHierarchy>(initialExamHierarchy);
   const [selectedPaper, setSelectedPaper] = useState<string>("all");
   const [showKindleModal, setShowKindleModal] = useState(false);
+  const [savedUnitIds, setSavedUnitIds] = useState<string[]>([]);
+  const [savingUnitId, setSavingUnitId] = useState<string | null>(null);
+
+  React.useEffect(() => {
+    const loadSaved = () => {
+      getAllOfflinePacks().then((packs) => {
+        setSavedUnitIds(packs.map((p) => p.unitId));
+      });
+    };
+    loadSaved();
+    window.addEventListener("mockexam-offline-updated", loadSaved);
+    return () => window.removeEventListener("mockexam-offline-updated", loadSaved);
+  }, []);
+
+  const handleSaveUnitOffline = async (unit: UnitWithSubUnits) => {
+    const subIds = unit.subUnits.map((s) => s.id);
+    if (subIds.length === 0) return;
+    setSavingUnitId(unit.id);
+    try {
+      const res = await downloadOfflinePack(subIds);
+      if (res.success && res.questions.length > 0) {
+        await saveOfflinePack({
+          id: `unit:${unit.id}`,
+          unitId: unit.id,
+          title: unit.title,
+          examTitle: currentExam.title,
+          subUnitIds: subIds,
+          questionCount: res.questions.length,
+          downloadedAt: new Date().toISOString(),
+          questions: res.questions,
+        });
+      } else {
+        alert(res.error || "No questions found in this unit to save offline.");
+      }
+    } catch {
+      alert("Failed to download unit for offline practice. Please check your connection.");
+    } finally {
+      setSavingUnitId(null);
+    }
+  };
 
   // Modal Dialog States
   const [modalType, setModalType] = useState<
@@ -112,16 +157,29 @@ export const SyllabusHubClient: React.FC<SyllabusHubClientProps> = ({
   // Launch Timed Exam Mode
   const handleStartTimedExam = async (limit: number, customDurationMinutes?: number) => {
     startTransition(async () => {
-      const res = await getQuestionsForSubUnits(selectedSubUnitIds, limit);
-      if (res.success && res.questions.length > 0) {
+      let loadedQuestions =
+        typeof navigator !== "undefined" && !navigator.onLine
+          ? await getOfflineQuestionsForSubUnits(selectedSubUnitIds, limit)
+          : [];
+
+      if (loadedQuestions.length === 0 && (typeof navigator === "undefined" || navigator.onLine)) {
+        try {
+          const res = await getQuestionsForSubUnits(selectedSubUnitIds, limit);
+          if (res.success) loadedQuestions = res.questions;
+        } catch {
+          loadedQuestions = await getOfflineQuestionsForSubUnits(selectedSubUnitIds, limit);
+        }
+      }
+
+      if (loadedQuestions.length > 0) {
         const durationMinutes = Math.max(
           1,
-          customDurationMinutes ?? Math.ceil(res.questions.length * 1.0)
+          customDurationMinutes ?? Math.ceil(loadedQuestions.length * 1.0)
         );
         startSession({
           sessionId: `exam-${Date.now()}`,
           sessionType: "timed_exam",
-          questions: res.questions,
+          questions: loadedQuestions,
           currentIndex: 0,
           userAnswers: {},
           markedForReview: [],
@@ -133,7 +191,7 @@ export const SyllabusHubClient: React.FC<SyllabusHubClientProps> = ({
         });
         router.push("/exam");
       } else {
-        alert("No questions found in the selected sub-units. Please select sub-units containing questions or add questions in Admin CMS.");
+        alert("No questions found in the selected sub-units (or save them offline first).");
       }
     });
   };
@@ -141,12 +199,25 @@ export const SyllabusHubClient: React.FC<SyllabusHubClientProps> = ({
   // Launch ⚡ Instant Quiz Mode
   const handleStartInstantQuiz = async (limit: number) => {
     startTransition(async () => {
-      const res = await getQuestionsForSubUnits(selectedSubUnitIds, limit);
-      if (res.success && res.questions.length > 0) {
+      let loadedQuestions =
+        typeof navigator !== "undefined" && !navigator.onLine
+          ? await getOfflineQuestionsForSubUnits(selectedSubUnitIds, limit)
+          : [];
+
+      if (loadedQuestions.length === 0 && (typeof navigator === "undefined" || navigator.onLine)) {
+        try {
+          const res = await getQuestionsForSubUnits(selectedSubUnitIds, limit);
+          if (res.success) loadedQuestions = res.questions;
+        } catch {
+          loadedQuestions = await getOfflineQuestionsForSubUnits(selectedSubUnitIds, limit);
+        }
+      }
+
+      if (loadedQuestions.length > 0) {
         startSession({
           sessionId: `quiz-${Date.now()}`,
           sessionType: "instant_quiz",
-          questions: res.questions,
+          questions: loadedQuestions,
           currentIndex: 0,
           userAnswers: {},
           markedForReview: [],
@@ -158,7 +229,7 @@ export const SyllabusHubClient: React.FC<SyllabusHubClientProps> = ({
         });
         router.push("/quiz");
       } else {
-        alert("No questions found in the selected sub-units. Please select sub-units containing questions or add questions in Admin CMS.");
+        alert("No questions found in the selected sub-units (or save them offline first).");
       }
     });
   };
@@ -519,6 +590,9 @@ export const SyllabusHubClient: React.FC<SyllabusHubClientProps> = ({
               onAddSubUnit={isAdmin ? openAddSubUnitModal : undefined}
               onEditSubUnit={isAdmin ? openEditSubUnitModal : undefined}
               onDeleteSubUnit={isAdmin ? handleDeleteSubUnit : undefined}
+              isOfflineSaved={savedUnitIds.includes(unit.id)}
+              isSavingOffline={savingUnitId === unit.id}
+              onSaveOffline={handleSaveUnitOffline}
             />
           ))}
 

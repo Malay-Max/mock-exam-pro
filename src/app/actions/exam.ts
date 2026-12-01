@@ -241,3 +241,61 @@ export async function submitExamSession(input: SubmitSessionInput) {
     totalQuestions,
   };
 }
+
+export async function downloadOfflinePack(
+  subUnitIds: string[]
+): Promise<{ success: boolean; questions: QuestionData[]; error?: string }> {
+  if (!subUnitIds || subUnitIds.length === 0) {
+    return { success: false, questions: [], error: "No topics selected" };
+  }
+
+  const session = await auth();
+  if (!session?.user?.id) {
+    return { success: false, questions: [], error: "Authentication required" };
+  }
+
+  const role = (session.user as { role?: string }).role;
+  let allowedSubUnitIds = subUnitIds.filter((id) => isUuid(id));
+
+  if (role !== "admin" && isUuid(session.user.id)) {
+    allowedSubUnitIds = await filterAccessibleSubUnitIds(
+      session.user.id,
+      allowedSubUnitIds
+    );
+  }
+
+  if (allowedSubUnitIds.length === 0) {
+    return { success: false, questions: [], error: "No accessible questions found" };
+  }
+
+  const qRecords = await db.query.questions.findMany({
+    where: inArray(questions.subUnitId, allowedSubUnitIds),
+    with: {
+      options: true,
+      subUnit: {
+        with: {
+          unit: true,
+        },
+      },
+    },
+  });
+
+  const formatted: QuestionData[] = qRecords.map((q) => ({
+    id: q.id,
+    subUnitId: q.subUnitId,
+    subUnitTitle: q.subUnit.title,
+    unitTitle: q.subUnit.unit.title,
+    stem: q.stem,
+    explanation: q.explanation || undefined,
+    correctOptionKey: q.correctOptionKey as "A" | "B" | "C" | "D",
+    options: q.options
+      .map((opt) => ({
+        id: opt.id,
+        key: opt.key as "A" | "B" | "C" | "D",
+        text: opt.text,
+      }))
+      .sort((a, b) => a.key.localeCompare(b.key)),
+  }));
+
+  return { success: true, questions: formatted };
+}

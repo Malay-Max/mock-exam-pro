@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
 import { useAppStore } from "@/store/useAppStore";
-import { BookOpen, BookmarkCheck, BarChart3, Settings, LogIn, LogOut } from "lucide-react";
+import { BookOpen, BookmarkCheck, BarChart3, Settings, LogIn, LogOut, CloudOff } from "lucide-react";
 
 export const MobileNav: React.FC<{ studySyncEnabled?: boolean }> = () => {
   const pathname = usePathname();
@@ -25,6 +25,7 @@ export const MobileNav: React.FC<{ studySyncEnabled?: boolean }> = () => {
 
   const items = [
     { href: "/", label: "Syllabus", icon: BookOpen },
+    { href: "/offline", label: "Offline", icon: CloudOff },
     { href: "/notebook", label: "Errors", icon: BookmarkCheck },
     { href: "/analytics", label: "Analytics", icon: BarChart3 },
     ...(isAdmin ? [{ href: "/admin", label: "Admin", icon: Settings }] : []),

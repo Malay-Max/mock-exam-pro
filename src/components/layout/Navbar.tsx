@@ -4,7 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
-import { BookOpen, BookmarkCheck, BarChart3, ShieldAlert, LogIn, LogOut, User } from "lucide-react";
+import { BookOpen, BookmarkCheck, BarChart3, ShieldAlert, LogIn, LogOut, User, CloudOff } from "lucide-react";
 
 export const Navbar: React.FC<{ studySyncEnabled?: boolean }> = () => {
   const pathname = usePathname();
@@ -14,6 +14,7 @@ export const Navbar: React.FC<{ studySyncEnabled?: boolean }> = () => {
 
   const navItems = [
     { href: "/", label: "Syllabus Hub", icon: BookOpen },
+    { href: "/offline", label: "Offline Packs", icon: CloudOff },
     { href: "/notebook", label: "Error Notebook", icon: BookmarkCheck },
     { href: "/analytics", label: "Analytics", icon: BarChart3 },
     ...(isAdmin ? [{ href: "/admin", label: "Admin CMS", icon: ShieldAlert }] : []),

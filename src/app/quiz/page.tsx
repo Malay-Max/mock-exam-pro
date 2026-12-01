@@ -6,7 +6,8 @@ import { useSession } from "next-auth/react";
 import { useAppStore } from "@/store/useAppStore";
 import { QuestionCard } from "@/components/exam/QuestionCard";
 import { ExamScorecard } from "@/components/exam/ExamScorecard";
-import { submitExamSession } from "@/app/actions/exam";
+import { submitExamSession, SubmitSessionInput } from "@/app/actions/exam";
+import { queueOfflineSubmission } from "@/lib/offline-db";
 import { ArrowLeft, ArrowRight, Flame, CheckCircle2 } from "lucide-react";
 
 export default function QuizPage() {
@@ -96,7 +97,7 @@ export default function QuizPage() {
   const handleCompleteQuiz = () => {
     submitSession();
     startTransition(async () => {
-      await submitExamSession({
+      const payload: SubmitSessionInput = {
         sessionType: "instant_quiz",
         questions: activeSession.questions.map((q) => ({
           id: q.id,
@@ -111,7 +112,18 @@ export default function QuizPage() {
         markedForReview: [],
         durationSeconds: activeSession.timeSpentSeconds || 60,
         timeSpentSeconds: activeSession.timeSpentSeconds || 60,
-      });
+      };
+
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        await queueOfflineSubmission(payload);
+        return;
+      }
+
+      try {
+        await submitExamSession(payload);
+      } catch {
+        await queueOfflineSubmission(payload);
+      }
     });
   };
 
