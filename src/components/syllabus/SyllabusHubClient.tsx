@@ -110,11 +110,14 @@ export const SyllabusHubClient: React.FC<SyllabusHubClientProps> = ({
   };
 
   // Launch Timed Exam Mode
-  const handleStartTimedExam = async (limit: number) => {
+  const handleStartTimedExam = async (limit: number, customDurationMinutes?: number) => {
     startTransition(async () => {
       const res = await getQuestionsForSubUnits(selectedSubUnitIds, limit);
       if (res.success && res.questions.length > 0) {
-        const durationMinutes = Math.max(5, Math.ceil(res.questions.length * 1.0));
+        const durationMinutes = Math.max(
+          1,
+          customDurationMinutes ?? Math.ceil(res.questions.length * 1.0)
+        );
         startSession({
           sessionId: `exam-${Date.now()}`,
           sessionType: "timed_exam",
