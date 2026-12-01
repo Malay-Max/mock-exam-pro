@@ -1,12 +1,13 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
-import { ChevronDown, Check } from "lucide-react";
+import { ChevronDown, Check, Search } from "lucide-react";
 
 export interface SelectOption {
   value: string;
   label: string;
   badge?: string;
+  isHeader?: boolean;
 }
 
 interface SelectDropdownProps {
@@ -16,6 +17,8 @@ interface SelectDropdownProps {
   placeholder?: string;
   className?: string;
   dropdownClassName?: string;
+  searchable?: boolean;
+  searchPlaceholder?: string;
 }
 
 export const SelectDropdown: React.FC<SelectDropdownProps> = ({
@@ -25,11 +28,14 @@ export const SelectDropdown: React.FC<SelectDropdownProps> = ({
   placeholder = "Select an option",
   className = "",
   dropdownClassName = "",
+  searchable = false,
+  searchPlaceholder = "Search...",
 }) => {
   const [isOpen, setIsOpen] = useState(false);
+  const [query, setQuery] = useState("");
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const selectedOption = options.find((opt) => opt.value === value);
+  const selectedOption = options.find((opt) => !opt.isHeader && opt.value === value);
 
   // Close when clicking outside
   useEffect(() => {
@@ -43,12 +49,21 @@ export const SelectDropdown: React.FC<SelectDropdownProps> = ({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  const normalizedQuery = query.trim().toLowerCase();
+  const visibleOptions =
+    searchable && normalizedQuery
+      ? options.filter((opt) => !opt.isHeader && opt.label.toLowerCase().includes(normalizedQuery))
+      : options;
+
   return (
     <div className={`relative ${className}`} ref={containerRef}>
       {/* Trigger Button */}
       <button
         type="button"
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={() => {
+          setIsOpen((prev) => !prev);
+          setQuery("");
+        }}
         className="w-full bg-white hover:bg-slate-50 border border-slate-300 text-slate-900 text-xs sm:text-sm font-semibold rounded-xl px-3 py-2 flex items-center justify-between gap-2 shadow-2xs focus:outline-none focus:ring-2 focus:ring-sky-500/40 transition-all cursor-pointer text-left"
       >
         <span className="truncate">
@@ -66,10 +81,36 @@ export const SelectDropdown: React.FC<SelectDropdownProps> = ({
         <div
           className={`absolute left-0 right-0 top-full mt-1.5 z-50 bg-white border border-slate-200 rounded-xl shadow-xl py-1.5 max-h-60 overflow-y-auto no-scrollbar animate-in fade-in zoom-in-95 duration-100 ${dropdownClassName}`}
         >
-          {options.length === 0 ? (
+          {searchable && (
+            <div className="px-2 pb-1.5 pt-0.5 sticky top-0 bg-white z-10 border-b border-slate-100">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder={searchPlaceholder}
+                  autoFocus
+                  className="w-full pl-8 pr-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/40"
+                />
+              </div>
+            </div>
+          )}
+
+          {visibleOptions.length === 0 ? (
             <div className="px-3 py-2 text-xs text-slate-400">No options available</div>
           ) : (
-            options.map((opt) => {
+            visibleOptions.map((opt, idx) => {
+              if (opt.isHeader) {
+                return (
+                  <div
+                    key={`hdr-${idx}-${opt.label}`}
+                    className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400 bg-slate-50/90 border-y border-slate-100 first:border-t-0"
+                  >
+                    {opt.label}
+                  </div>
+                );
+              }
               const isSelected = opt.value === value;
               return (
                 <button

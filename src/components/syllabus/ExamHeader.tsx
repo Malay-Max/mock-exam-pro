@@ -119,17 +119,17 @@ export const ExamHeader: React.FC<ExamHeaderProps> = ({
           </div>
 
           {/* Revision Mastery & Syllabus Stats */}
-          <div className="flex items-center gap-4 sm:gap-6 bg-slate-50 border border-slate-200 rounded-2xl px-4 py-2.5 shrink-0">
-            <div>
+          <div className="grid grid-cols-2 sm:flex sm:items-center gap-3 sm:gap-5 bg-slate-50 border border-slate-200 rounded-2xl px-3.5 sm:px-4 py-2.5 shrink-0">
+            <div className="col-span-2 sm:col-span-1 min-w-0">
               <div className="flex items-center justify-between gap-3 mb-1">
                 <span className="text-xs font-medium text-slate-600 flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> Syllabus Mastery
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" /> Syllabus Mastery
                 </span>
                 <span className="text-xs font-bold text-slate-900">
                   {activeExam.masteryPercentage}%
                 </span>
               </div>
-              <div className="w-32 sm:w-40 bg-slate-200 rounded-full h-2 overflow-hidden">
+              <div className="w-full sm:w-40 bg-slate-200 rounded-full h-2 overflow-hidden">
                 <div
                   className="bg-emerald-500 h-2 rounded-full transition-all duration-300"
                   style={{ width: `${activeExam.masteryPercentage}%` }}
@@ -140,19 +140,19 @@ export const ExamHeader: React.FC<ExamHeaderProps> = ({
               </p>
             </div>
 
-            <div className="border-l border-slate-200 pl-4 flex flex-col justify-center">
+            <div className="border-t sm:border-t-0 sm:border-l border-slate-200 pt-2 sm:pt-0 sm:pl-4 flex flex-col justify-center min-w-0">
               <span className="text-xs text-slate-500">Question Pool</span>
-              <span className="text-lg font-bold text-slate-900 flex items-center gap-1">
-                <BookOpen className="w-4 h-4 text-sky-600" />
+              <span className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-1">
+                <BookOpen className="w-4 h-4 text-sky-600 shrink-0" />
                 {activeExam.totalQuestions}
               </span>
             </div>
 
             {(activeExam.studySeconds ?? 0) > 0 && (
-              <div className="border-l border-slate-200 pl-4 flex flex-col justify-center">
+              <div className="border-t border-l sm:border-t-0 border-slate-200 pt-2 pl-3 sm:pt-0 sm:pl-4 flex flex-col justify-center min-w-0">
                 <span className="text-xs text-slate-500">Kindle Study</span>
-                <span className="text-lg font-bold text-emerald-700 flex items-center gap-1 whitespace-nowrap">
-                  <Clock className="w-4 h-4 text-emerald-600" />
+                <span className="text-base sm:text-lg font-bold text-emerald-700 flex items-center gap-1 whitespace-nowrap">
+                  <Clock className="w-4 h-4 text-emerald-600 shrink-0" />
                   {formatStudyTime(activeExam.studySeconds!)}
                 </span>
               </div>

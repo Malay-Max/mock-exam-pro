@@ -16,6 +16,7 @@ import {
   ChevronUp,
 } from "lucide-react";
 import { getKindleMappingData, saveKindleMappings } from "@/app/actions/study-tracker";
+import { SelectDropdown, SelectOption } from "@/components/ui/SelectDropdown";
 import {
   ExamUnitHierarchyLite,
   KindleItemLite,
@@ -165,6 +166,25 @@ export const KindleMappingModal: React.FC<KindleMappingModalProps> = ({
     if (sel.subUnitId) return `sub|${sel.unitId}|${sel.subUnitId}`;
     return `unit|${sel.unitId}|`;
   };
+
+  const targetOptions = useMemo<SelectOption[]>(() => {
+    const opts: SelectOption[] = [{ value: "", label: "— Unmapped —" }];
+    for (const eu of examUnits) {
+      opts.push({ value: `hdr|${eu.id}`, label: eu.title, isHeader: true });
+      opts.push({
+        value: `unit|${eu.id}|`,
+        label: `[Whole Unit] ${eu.title}`,
+        badge: "Unit",
+      });
+      for (const su of eu.subUnits) {
+        opts.push({
+          value: `sub|${eu.id}|${su.id}`,
+          label: `↳ ${su.title}`,
+        });
+      }
+    }
+    return opts;
+  }, [examUnits]);
 
   const handleAutoMatch = () => {
     const kindleItems: KindleItemLite[] = [
@@ -403,25 +423,16 @@ export const KindleMappingModal: React.FC<KindleMappingModalProps> = ({
                                   )}
                                 </div>
 
-                                <select
-                                  value={encodeValue(mappingState[subjKey])}
-                                  onChange={(e) => handleSelectTarget(subjKey, e.target.value)}
-                                  className="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-800 sm:w-80 focus:outline-none focus:ring-2 focus:ring-sky-500"
-                                >
-                                  <option value="">— Subject fallback: Unmapped —</option>
-                                  {examUnits.map((eu) => (
-                                    <optgroup key={eu.id} label={eu.title}>
-                                      <option value={`unit|${eu.id}|`}>
-                                        [Whole Unit] {eu.title}
-                                      </option>
-                                      {eu.subUnits.map((su) => (
-                                        <option key={su.id} value={`sub|${eu.id}|${su.id}`}>
-                                          ↳ {su.title}
-                                        </option>
-                                      ))}
-                                    </optgroup>
-                                  ))}
-                                </select>
+                                <div className="w-full sm:w-80 shrink-0">
+                                  <SelectDropdown
+                                    options={targetOptions}
+                                    value={encodeValue(mappingState[subjKey])}
+                                    onChange={(val) => handleSelectTarget(subjKey, val)}
+                                    placeholder="— Subject fallback: Unmapped —"
+                                    searchable
+                                    searchPlaceholder="Search units or topics..."
+                                  />
+                                </div>
                               </div>
 
                               {/* Kindle Unit rows under this subject */}
@@ -449,25 +460,16 @@ export const KindleMappingModal: React.FC<KindleMappingModalProps> = ({
                                           )}
                                         </div>
 
-                                        <select
-                                          value={encodeValue(mappingState[uKey])}
-                                          onChange={(e) => handleSelectTarget(uKey, e.target.value)}
-                                          className="text-xs border border-slate-200 rounded-lg px-2.5 py-1 bg-slate-50/60 text-slate-800 sm:w-80 focus:outline-none focus:ring-2 focus:ring-sky-500"
-                                        >
-                                          <option value="">— Inherit subject / Unmapped —</option>
-                                          {examUnits.map((eu) => (
-                                            <optgroup key={eu.id} label={eu.title}>
-                                              <option value={`unit|${eu.id}|`}>
-                                                [Whole Unit] {eu.title}
-                                              </option>
-                                              {eu.subUnits.map((su) => (
-                                                <option key={su.id} value={`sub|${eu.id}|${su.id}`}>
-                                                  ↳ {su.title}
-                                                </option>
-                                              ))}
-                                            </optgroup>
-                                          ))}
-                                        </select>
+                                        <div className="w-full sm:w-80 shrink-0">
+                                          <SelectDropdown
+                                            options={targetOptions}
+                                            value={encodeValue(mappingState[uKey])}
+                                            onChange={(val) => handleSelectTarget(uKey, val)}
+                                            placeholder="— Inherit subject / Unmapped —"
+                                            searchable
+                                            searchPlaceholder="Search units or topics..."
+                                          />
+                                        </div>
                                       </div>
                                     );
                                   })}
