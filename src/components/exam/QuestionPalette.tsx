@@ -48,7 +48,7 @@ export const QuestionPalette: React.FC<QuestionPaletteProps> = ({
       </div>
 
       {/* Grid of question bubbles */}
-      <div className="grid grid-cols-5 gap-2 max-h-80 overflow-y-auto no-scrollbar pr-1">
+      <div className="grid grid-cols-5 gap-2 max-h-80 overflow-y-auto no-scrollbar p-1.5">
         {questions.map((q, idx) => {
           const isCurrent = idx === currentIndex;
           const isAnswered = !!userAnswers[q.id];

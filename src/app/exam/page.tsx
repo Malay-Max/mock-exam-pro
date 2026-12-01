@@ -322,8 +322,8 @@ export default function ExamPage() {
             </div>
           </div>
 
-          {/* Right Column: Question Palette */}
-          <div className="hidden lg:block lg:col-span-1 space-y-4">
+          {/* Right / Bottom Column: Question Palette */}
+          <div className="lg:col-span-1 space-y-4">
             <QuestionPalette
               questions={activeSession.questions}
               currentIndex={activeSession.currentIndex}
