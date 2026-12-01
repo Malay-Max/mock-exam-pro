@@ -27,16 +27,14 @@ export default function QuizPage() {
   } = useAppStore();
 
   useEffect(() => {
-    if (!hasHydrated) return;
+    if (!hasHydrated || activeSession) return;
     const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
-    if (status === "unauthenticated" && !isOffline && !activeSession) {
+    if (isOffline) {
+      window.location.assign("/offline");
+    } else if (status === "unauthenticated") {
       router.push("/login");
-    } else if (!activeSession) {
-      if (isOffline) {
-        window.location.assign("/offline");
-      } else if (status === "authenticated") {
-        router.push("/");
-      }
+    } else if (status === "authenticated") {
+      router.push("/");
     }
   }, [hasHydrated, status, activeSession, router]);
 

@@ -1,12 +1,35 @@
-const CACHE_NAME = "mockexam-pro-v3";
+const CACHE_NAME = "mockexam-pro-v4";
 const APP_SHELL_ROUTES = ["/offline", "/exam", "/quiz", "/browse", "/manifest.webmanifest", "/icon.svg"];
+const HTML_ROUTES = ["/offline", "/exam", "/quiz", "/browse"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return Promise.allSettled(
-        APP_SHELL_ROUTES.map((url) =>
-          cache.add(new Request(url, { cache: "reload" })).catch(() => undefined)
+    caches.open(CACHE_NAME).then(async (cache) => {
+      const staticAssets = new Set();
+
+      await Promise.allSettled(
+        APP_SHELL_ROUTES.map(async (url) => {
+          try {
+            const res = await fetch(new Request(url, { cache: "reload" }));
+            if (res && res.ok) {
+              await cache.put(url, res.clone());
+              if (HTML_ROUTES.includes(url)) {
+                const html = await res.text();
+                const matches = html.match(/\/_next\/static\/[^"'\s<>\\)]+/g) || [];
+                for (const assetUrl of matches) {
+                  staticAssets.add(assetUrl);
+                }
+              }
+            }
+          } catch {
+            // Ignore individual fetch errors during install
+          }
+        })
+      );
+
+      await Promise.allSettled(
+        Array.from(staticAssets).map((assetUrl) =>
+          cache.add(new Request(assetUrl, { cache: "reload" })).catch(() => undefined)
         )
       );
     })
@@ -55,7 +78,7 @@ self.addEventListener("fetch", (event) => {
         .then((res) => {
           if (res && res.ok) {
             const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+            caches.open(CACHE_NAME).then((cache) => cache.put(url.pathname, copy));
           }
           return res;
         })
