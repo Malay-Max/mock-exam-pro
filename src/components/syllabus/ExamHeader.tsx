@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { BookOpen, CheckCircle2, Award, Pencil, Plus, Tablet, Clock } from "lucide-react";
+import { BookOpen, CheckCircle2, Pencil, Plus, Tablet, Clock } from "lucide-react";
 import { SelectDropdown } from "@/components/ui/SelectDropdown";
 
 function formatStudyTime(totalSeconds: number): string {
@@ -43,26 +43,12 @@ export const ExamHeader: React.FC<ExamHeaderProps> = ({
   }));
 
   return (
-    <header className="bg-white border-b border-slate-200 sticky top-0 z-40">
+    <header className="bg-white border-b border-slate-200">
       <div className="max-w-6xl mx-auto px-4 py-4 sm:px-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          {/* Title & Styled Exam Switcher with Edit & Add Exam Buttons */}
+          {/* Styled Exam Switcher with Edit, Add & Kindle Map Buttons */}
           <div className="flex-1 min-w-0">
-            {/* App Heading */}
-            <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-              MockExam Pro
-            </h1>
-
-            {/* Badge & Tagline: UNDER the heading */}
-            <div className="flex items-center gap-2 mt-1 mb-2.5">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-200">
-                <Award className="w-3.5 h-3.5" /> High-Stakes Exam Prep
-              </span>
-              <span className="text-xs text-slate-400">•</span>
-              <span className="text-xs font-medium text-slate-600">Pure Light Focus</span>
-            </div>
-
-            {/* Exam Selector, Edit Exam, Add Exam: ONE LINE BELOW APP NAME ON MOBILE */}
+            {/* Exam Selector, Edit Exam, Add Exam */}
             <div className="flex items-center gap-2 w-full max-w-xl">
               <div className="flex-1 min-w-0">
                 <SelectDropdown

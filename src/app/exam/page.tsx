@@ -176,8 +176,8 @@ export default function ExamPage() {
 
   return (
     <div className="min-h-screen bg-slate-50/70 pb-20 w-full overflow-x-hidden">
-      {/* Top Fixed Bar with responsive thumb ergonomics */}
-      <div className="bg-white border-b border-slate-200 sticky top-0 z-30 px-3 py-2 sm:px-6 sm:py-2.5">
+      {/* Top Bar */}
+      <div className="bg-white border-b border-slate-200 px-3 py-2 sm:px-6 sm:py-2.5">
         <div className="max-w-6xl mx-auto flex items-center justify-between gap-1.5 sm:gap-4">
           {/* Left: Exit + Unit title */}
           <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
