@@ -1,8 +1,15 @@
 "use client";
 
 import React from "react";
-import { Check, CheckCircle, Circle, Pencil, Trash2, Plus } from "lucide-react";
+import { Check, CheckCircle, Pencil, Trash2, Plus, Clock } from "lucide-react";
 import { UnitWithSubUnits } from "@/app/actions/syllabus";
+
+function formatStudyDuration(totalSeconds: number): string {
+  const hrs = Math.floor(totalSeconds / 3600);
+  const mins = Math.floor((totalSeconds % 3600) / 60);
+  if (hrs > 0) return `${hrs}h ${mins}m`;
+  return `${mins}m`;
+}
 
 interface UnitCardProps {
   unit: UnitWithSubUnits;
@@ -11,7 +18,6 @@ interface UnitCardProps {
   onToggleSelect: (subUnitId: string) => void;
   onSelectUnitAll: (subUnitIds: string[]) => void;
   onDeselectUnitAll: (subUnitIds: string[]) => void;
-  onToggleDone: (subUnitId: string) => void;
   onEditUnit?: (unitId: string, currentTitle: string, currentUnitNumber: number, currentPaper?: string | null) => void;
   onDeleteUnit?: (unitId: string) => void;
   onAddSubUnit?: (unitId: string) => void;
@@ -26,7 +32,6 @@ export const UnitCard: React.FC<UnitCardProps> = ({
   onToggleSelect,
   onSelectUnitAll,
   onDeselectUnitAll,
-  onToggleDone,
   onEditUnit,
   onDeleteUnit,
   onAddSubUnit,
@@ -67,6 +72,15 @@ export const UnitCard: React.FC<UnitCardProps> = ({
               <span className="text-emerald-700 font-semibold whitespace-nowrap">
                 {completedCount}/{unit.subUnits.length} Done ({unitMasteryPercent}%)
               </span>
+              {(unit.studySeconds ?? 0) > 0 && (
+                <>
+                  <span aria-hidden="true">•</span>
+                  <span className="inline-flex items-center gap-1 text-sky-700 font-semibold whitespace-nowrap">
+                    <Clock className="w-3 h-3" />
+                    {formatStudyDuration(unit.studySeconds!)}
+                  </span>
+                </>
+              )}
             </div>
           </div>
 
@@ -189,6 +203,13 @@ export const UnitCard: React.FC<UnitCardProps> = ({
                 </span>
 
                 <div className="flex items-center gap-1.5">
+                  {(sub.studySeconds ?? 0) > 0 && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-sky-50 text-sky-700 border border-sky-200 shrink-0">
+                      <Clock className="w-3 h-3" />
+                      {formatStudyDuration(sub.studySeconds!)}
+                    </span>
+                  )}
+
                   {/* Edit Topic Icon */}
                   {onEditSubUnit && (
                     <button
@@ -217,30 +238,16 @@ export const UnitCard: React.FC<UnitCardProps> = ({
                     </button>
                   )}
 
-                  {/* Decoupled Revision Mastery "Mark as Done" Button */}
-                  <button
-                    type="button"
-                    onClick={() => onToggleDone(sub.id)}
-                    className={`text-xs font-semibold px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer ${
-                      isDone
-                        ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-200 border border-emerald-300"
-                        : "bg-slate-100 text-slate-600 hover:bg-slate-200 border border-slate-200"
-                    }`}
-                    title={isDone ? "Mark as in-progress" : "Mark as revised/studied"}
-                  >
-                    {isDone ? (
-                      <>
-                        <CheckCircle className="w-3.5 h-3.5 text-emerald-700" />
-                        <span>Done</span>
-                      </>
-                    ) : (
-                      <>
-                        <Circle className="w-3.5 h-3.5 text-slate-400" />
-                        <span className="hidden sm:inline">Mark Done</span>
-                        <span className="sm:hidden">Done</span>
-                      </>
-                    )}
-                  </button>
+                  {/* Read-Only Kindle-Synced Completion Badge */}
+                  {isDone && (
+                    <span
+                      className="text-xs font-semibold px-2.5 py-1.5 rounded-lg inline-flex items-center gap-1.5 bg-emerald-100 text-emerald-800 border border-emerald-300"
+                      title="Completed via Kindle Study Tracker"
+                    >
+                      <CheckCircle className="w-3.5 h-3.5 text-emerald-700" />
+                      <span>Done</span>
+                    </span>
+                  )}
                 </div>
               </div>
             </div>

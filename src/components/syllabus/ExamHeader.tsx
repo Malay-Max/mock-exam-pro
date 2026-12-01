@@ -1,8 +1,15 @@
 "use client";
 
 import React from "react";
-import { BookOpen, CheckCircle2, Award, Pencil, Plus } from "lucide-react";
+import { BookOpen, CheckCircle2, Award, Pencil, Plus, Tablet, Clock } from "lucide-react";
 import { SelectDropdown } from "@/components/ui/SelectDropdown";
+
+function formatStudyTime(totalSeconds: number): string {
+  const hrs = Math.floor(totalSeconds / 3600);
+  const mins = Math.floor((totalSeconds % 3600) / 60);
+  if (hrs > 0) return `${hrs}h ${mins}m`;
+  return `${mins}m`;
+}
 
 interface ExamHeaderProps {
   exams: { id: string; title: string; slug: string; description?: string | null }[];
@@ -14,10 +21,12 @@ interface ExamHeaderProps {
     totalSubUnits: number;
     totalCompletedSubUnits: number;
     masteryPercentage: number;
+    studySeconds?: number;
   };
   onSelectExam: (examId: string) => void;
   onEditExam?: () => void;
   onAddExam?: () => void;
+  onOpenKindleMapping?: () => void;
 }
 
 export const ExamHeader: React.FC<ExamHeaderProps> = ({
@@ -26,6 +35,7 @@ export const ExamHeader: React.FC<ExamHeaderProps> = ({
   onSelectExam,
   onEditExam,
   onAddExam,
+  onOpenKindleMapping,
 }) => {
   const examOptions = exams.map((ex) => ({
     value: ex.id,
@@ -86,6 +96,19 @@ export const ExamHeader: React.FC<ExamHeaderProps> = ({
                   <Plus className="w-4 h-4" />
                 </button>
               )}
+
+              {/* 3. Kindle Sync & Map Button */}
+              {onOpenKindleMapping && (
+                <button
+                  type="button"
+                  onClick={onOpenKindleMapping}
+                  title="Configure Kindle Study Sync & Syllabus Mapping"
+                  className="h-9 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 shadow-2xs"
+                >
+                  <Tablet className="w-3.5 h-3.5 text-emerald-700" />
+                  <span className="hidden sm:inline">Kindle Map</span>
+                </button>
+              )}
             </div>
 
             {activeExam.description && (
@@ -124,6 +147,16 @@ export const ExamHeader: React.FC<ExamHeaderProps> = ({
                 {activeExam.totalQuestions}
               </span>
             </div>
+
+            {(activeExam.studySeconds ?? 0) > 0 && (
+              <div className="border-l border-slate-200 pl-4 flex flex-col justify-center">
+                <span className="text-xs text-slate-500">Kindle Study</span>
+                <span className="text-lg font-bold text-emerald-700 flex items-center gap-1 whitespace-nowrap">
+                  <Clock className="w-4 h-4 text-emerald-600" />
+                  {formatStudyTime(activeExam.studySeconds!)}
+                </span>
+              </div>
+            )}
           </div>
         </div>
       </div>

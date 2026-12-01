@@ -128,11 +128,12 @@ export default async function HomePage() {
 
   return (
     <>
-      {studySyncEnabled && <StudyBanner banner={activeBanner} />}
+      {studySyncEnabled && <StudyBanner banner={activeBanner} showTrackerLink={false} />}
       <SyllabusHubClient
         initialExams={examList}
         initialExamHierarchy={activeHierarchy}
         isAdmin={isAdmin}
+        studySyncEnabled={studySyncEnabled}
       />
     </>
   );

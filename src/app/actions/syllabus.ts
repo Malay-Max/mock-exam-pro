@@ -1,11 +1,12 @@
 "use server";
 
 import { db } from "@/db";
-import { exams, units, subUnits, questions, userSyllabusProgress } from "@/db/schema";
+import { exams, units, subUnits, questions, userSyllabusProgress, users } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { localStore } from "@/lib/storage";
 import { auth } from "@/auth";
 import { getUserAccessRules } from "@/lib/access";
+import { getMappedStudyStatsForExam } from "@/lib/study-mapping";
 
 export interface SubUnitWithStats {
   id: string;
@@ -14,6 +15,7 @@ export interface SubUnitWithStats {
   questionCount: number;
   isCompleted: boolean;
   prescribedTexts?: string[];
+  studySeconds?: number;
 }
 
 export interface UnitWithSubUnits {
@@ -25,6 +27,7 @@ export interface UnitWithSubUnits {
   subUnits: SubUnitWithStats[];
   totalQuestions: number;
   completedSubUnitsCount: number;
+  studySeconds?: number;
 }
 
 export interface ExamWithHierarchy {
@@ -38,6 +41,7 @@ export interface ExamWithHierarchy {
   totalSubUnits: number;
   totalCompletedSubUnits: number;
   masteryPercentage: number;
+  studySeconds?: number;
 }
 
 const isUuid = (id?: string | null) =>
@@ -147,6 +151,30 @@ export async function getExamSyllabus(
       }
     }
 
+    let studyStats = {
+      totalExamSeconds: 0,
+      unitSecondsById: {} as Record<string, number>,
+      subUnitSecondsById: {} as Record<string, number>,
+    };
+
+    if (validUserId) {
+      const userRow = await db.query.users.findFirst({
+        where: eq(users.id, validUserId),
+        columns: { studySyncEnabled: true },
+      });
+      if (userRow?.studySyncEnabled) {
+        studyStats = await getMappedStudyStatsForExam(
+          validUserId,
+          examId,
+          visibleUnits.map((u) => ({
+            id: u.id,
+            title: u.title,
+            subUnits: u.subUnits.map((s) => ({ id: s.id, title: s.title })),
+          }))
+        );
+      }
+    }
+
     let examTotalQuestions = 0;
     let examTotalSubUnits = 0;
     let examCompletedSubUnits = 0;
@@ -185,6 +213,7 @@ export async function getExamSyllabus(
           questionCount: qCount,
           isCompleted: isDone,
           prescribedTexts: parsedTexts,
+          studySeconds: studyStats.subUnitSecondsById[sub.id] ?? 0,
         };
       });
 
@@ -197,6 +226,7 @@ export async function getExamSyllabus(
         subUnits: formattedSubUnits,
         totalQuestions: unitTotalQuestions,
         completedSubUnitsCount: unitCompletedCount,
+        studySeconds: studyStats.unitSecondsById[unit.id] ?? 0,
       };
     });
 
@@ -224,6 +254,7 @@ export async function getExamSyllabus(
         totalSubUnits: examTotalSubUnits,
         totalCompletedSubUnits: examCompletedSubUnits,
         masteryPercentage,
+        studySeconds: studyStats.totalExamSeconds,
       },
     };
   } catch (error) {

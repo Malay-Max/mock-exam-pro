@@ -12,6 +12,7 @@ import {
   studySyncBackups,
 } from "@/db/schema";
 import { authenticateStudySyncRequest } from "@/lib/study-sync-auth";
+import { applyKindleProgressToSyllabus } from "@/lib/study-mapping";
 
 export const dynamic = "force-dynamic";
 
@@ -351,6 +352,8 @@ export async function POST(req: Request) {
       await tx.delete(studySyncBackups).where(inArray(studySyncBackups.id, toDeleteIds));
     }
   });
+
+  await applyKindleProgressToSyllabus(userId);
 
   try {
     revalidatePath("/");

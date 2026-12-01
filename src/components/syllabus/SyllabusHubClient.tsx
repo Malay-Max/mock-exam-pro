@@ -5,8 +5,9 @@ import { useRouter } from "next/navigation";
 import { ExamHeader } from "./ExamHeader";
 import { UnitCard } from "./UnitCard";
 import { StickyLauncher } from "./StickyLauncher";
+import { KindleMappingModal } from "@/components/study/KindleMappingModal";
 import { useAppStore } from "@/store/useAppStore";
-import { ExamWithHierarchy, getExamSyllabus, toggleSubUnitDone } from "@/app/actions/syllabus";
+import { ExamWithHierarchy, getExamSyllabus } from "@/app/actions/syllabus";
 import { getQuestionsForSubUnits } from "@/app/actions/exam";
 import {
   createExam,
@@ -25,18 +26,21 @@ interface SyllabusHubClientProps {
   initialExams: { id: string; title: string; slug: string; description?: string | null }[];
   initialExamHierarchy: ExamWithHierarchy;
   isAdmin?: boolean;
+  studySyncEnabled?: boolean;
 }
 
 export const SyllabusHubClient: React.FC<SyllabusHubClientProps> = ({
   initialExams,
   initialExamHierarchy,
   isAdmin = false,
+  studySyncEnabled = false,
 }) => {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [examsList, setExamsList] = useState(initialExams);
   const [currentExam, setCurrentExam] = useState<ExamWithHierarchy>(initialExamHierarchy);
   const [selectedPaper, setSelectedPaper] = useState<string>("all");
+  const [showKindleModal, setShowKindleModal] = useState(false);
 
   // Modal Dialog States
   const [modalType, setModalType] = useState<
@@ -86,16 +90,6 @@ export const SyllabusHubClient: React.FC<SyllabusHubClientProps> = ({
         setCurrentExam(res.exam);
         clearSubUnitSelections();
       }
-    });
-  };
-
-  // Toggle "Mark as Done" with optimistic UI and background persistence
-  const handleToggleDone = (subUnitId: string) => {
-    const currentlyDone = completedSubUnitIds.includes(subUnitId);
-    toggleMarkDone(subUnitId);
-
-    startTransition(async () => {
-      await toggleSubUnitDone(subUnitId, "default-user", !currentlyDone);
     });
   };
 
@@ -416,6 +410,7 @@ export const SyllabusHubClient: React.FC<SyllabusHubClientProps> = ({
         onSelectExam={handleSelectExam}
         onEditExam={isAdmin ? openEditExamModal : undefined}
         onAddExam={isAdmin ? openAddExamModal : undefined}
+        onOpenKindleMapping={studySyncEnabled && currentExam.id ? () => setShowKindleModal(true) : undefined}
       />
 
       <div className="max-w-6xl mx-auto px-4 py-6 sm:px-6">
@@ -516,7 +511,6 @@ export const SyllabusHubClient: React.FC<SyllabusHubClientProps> = ({
               onToggleSelect={toggleSubUnitSelection}
               onSelectUnitAll={selectSubUnits}
               onDeselectUnitAll={deselectSubUnits}
-              onToggleDone={handleToggleDone}
               onEditUnit={isAdmin ? openEditUnitModal : undefined}
               onDeleteUnit={isAdmin ? handleDeleteUnit : undefined}
               onAddSubUnit={isAdmin ? openAddSubUnitModal : undefined}
@@ -909,6 +903,16 @@ export const SyllabusHubClient: React.FC<SyllabusHubClientProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {studySyncEnabled && currentExam.id && (
+        <KindleMappingModal
+          isOpen={showKindleModal}
+          onClose={() => setShowKindleModal(false)}
+          examId={currentExam.id}
+          examTitle={currentExam.title}
+          onSaved={() => handleSelectExam(currentExam.id)}
+        />
       )}
     </div>
   );

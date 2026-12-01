@@ -5,11 +5,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
 import { useAppStore } from "@/store/useAppStore";
-import { BookOpen, BookmarkCheck, BarChart3, Settings, LogIn, LogOut, Tablet } from "lucide-react";
+import { BookOpen, BookmarkCheck, BarChart3, Settings, LogIn, LogOut } from "lucide-react";
 
-export const MobileNav: React.FC<{ studySyncEnabled?: boolean }> = ({
-  studySyncEnabled = false,
-}) => {
+export const MobileNav: React.FC<{ studySyncEnabled?: boolean }> = () => {
   const pathname = usePathname();
   const { data: session } = useSession();
   const activeSession = useAppStore((s) => s.activeSession);
@@ -29,7 +27,6 @@ export const MobileNav: React.FC<{ studySyncEnabled?: boolean }> = ({
     { href: "/", label: "Syllabus", icon: BookOpen },
     { href: "/notebook", label: "Errors", icon: BookmarkCheck },
     { href: "/analytics", label: "Analytics", icon: BarChart3 },
-    ...(studySyncEnabled ? [{ href: "/study-tracker", label: "Tracker", icon: Tablet }] : []),
     ...(isAdmin ? [{ href: "/admin", label: "Admin", icon: Settings }] : []),
   ];
 

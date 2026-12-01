@@ -322,3 +322,14 @@ export const studySyncBackups = pgTable("study_sync_backups", {
   syncedAt: timestamp("synced_at").defaultNow().notNull(),
   payloadJson: jsonb("payload_json").notNull(),
 });
+
+export const studySyllabusMappings = pgTable("study_syllabus_mappings", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  kindleType: text("kindle_type").notNull(), // 'goal' | 'subject' | 'unit'
+  kindleId: text("kindle_id").notNull(),
+  examId: uuid("exam_id").references(() => exams.id, { onDelete: "cascade" }).notNull(),
+  unitId: uuid("unit_id").references(() => units.id, { onDelete: "cascade" }),
+  subUnitId: uuid("sub_unit_id").references(() => subUnits.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
