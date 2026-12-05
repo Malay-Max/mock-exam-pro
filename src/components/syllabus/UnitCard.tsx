@@ -1,7 +1,7 @@
 "use client";
 
-import React from "react";
-import { Check, CheckCircle, Pencil, Trash2, Plus, Clock, Download, Loader2 } from "lucide-react";
+import React, { useState } from "react";
+import { Check, CheckCircle, Pencil, Trash2, Plus, Clock, Download, Loader2, Copy } from "lucide-react";
 import { UnitWithSubUnits } from "@/app/actions/syllabus";
 
 function formatStudyDuration(totalSeconds: number): string {
@@ -44,6 +44,14 @@ export const UnitCard: React.FC<UnitCardProps> = ({
   isSavingOffline = false,
   onSaveOffline,
 }) => {
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const handleCopyId = async (id: string) => {
+    await navigator.clipboard.writeText(id);
+    setCopiedId(id);
+    setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1500);
+  };
+
   const allSubIds = unit.subUnits.map((s) => s.id);
   const selectedCountInUnit = unit.subUnits.filter((s) => selectedSubUnitIds.includes(s.id)).length;
   const isAllSelected = allSubIds.length > 0 && selectedCountInUnit === allSubIds.length;
@@ -130,6 +138,22 @@ export const UnitCard: React.FC<UnitCardProps> = ({
                 className="text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 transition-colors cursor-pointer whitespace-nowrap"
               >
                 Select All Unit
+              </button>
+            )}
+
+            {/* Copy Unit ID (Admin) */}
+            {onEditUnit && (
+              <button
+                type="button"
+                onClick={() => handleCopyId(unit.id)}
+                title="Copy Unit ID for Note Linking"
+                className="w-7 h-7 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-500 hover:text-slate-900 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+              >
+                {copiedId === unit.id ? (
+                  <Check className="w-3.5 h-3.5 text-emerald-600" />
+                ) : (
+                  <Copy className="w-3.5 h-3.5" />
+                )}
               </button>
             )}
 
@@ -237,6 +261,22 @@ export const UnitCard: React.FC<UnitCardProps> = ({
                       <Clock className="w-3 h-3" />
                       {formatStudyDuration(sub.studySeconds!)}
                     </span>
+                  )}
+
+                  {/* Copy Topic ID (Admin) */}
+                  {onEditSubUnit && (
+                    <button
+                      type="button"
+                      onClick={() => handleCopyId(sub.id)}
+                      title="Copy Topic ID for Note Linking"
+                      className="w-7 h-7 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-400 hover:text-slate-800 flex items-center justify-center transition-colors cursor-pointer"
+                    >
+                      {copiedId === sub.id ? (
+                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5" />
+                      )}
+                    </button>
                   )}
 
                   {/* Edit Topic Icon */}

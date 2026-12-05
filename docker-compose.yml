@@ -10,6 +10,9 @@ services:
       - NEXTAUTH_URL=https://mocks.malaylayek.work.gd
       - NEXTAUTH_SECRET=${NEXTAUTH_SECRET:-mockexam_pro_production_secret_key_change_me}
       - MOCKEXAM_API_KEY=${MOCKEXAM_API_KEY:-mockexam_mcp_secret_token_change_me}
+      - MOCKEXAM_EMBED_TOKEN=${MOCKEXAM_EMBED_TOKEN:-}
+      - MOCKEXAM_EMBED_SECRET=${MOCKEXAM_EMBED_SECRET:-}
+      - MOCKEXAM_EMBED_ALLOWED_ORIGINS=${MOCKEXAM_EMBED_ALLOWED_ORIGINS:-https://notes.malaylayek.work.gd}
       - NODE_ENV=production
       - PORT=3000
     depends_on:
