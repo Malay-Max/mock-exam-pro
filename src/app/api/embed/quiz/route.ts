@@ -62,10 +62,10 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  const rawLimit = parseInt(sp.get("limit") || "20", 10);
-  const limit = Number.isFinite(rawLimit)
-    ? Math.max(1, Math.min(500, rawLimit))
-    : 20;
+  const limitParam = sp.get("limit");
+  const parsedLimit = limitParam ? parseInt(limitParam, 10) : NaN;
+  const limit =
+    Number.isFinite(parsedLimit) && parsedLimit > 0 ? parsedLimit : null;
   const shouldShuffle = sp.get("shuffle") !== "false";
 
   const qRecords = await db.query.questions.findMany({
@@ -84,7 +84,7 @@ export async function GET(req: NextRequest) {
     ? [...qRecords].sort(() => Math.random() - 0.5)
     : qRecords;
 
-  const sliced = ordered.slice(0, limit);
+  const sliced = limit !== null ? ordered.slice(0, limit) : ordered;
 
   const payload = {
     generated_at: new Date().toISOString(),
